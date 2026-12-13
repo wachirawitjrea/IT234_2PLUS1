@@ -3,8 +3,11 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const get=async url=>{let r=await fetch(url);if(!r.ok)throw Error();return r.json()}
 let base,state
 try{[base,state]=await Promise.all([get('/seed.json'),get('/api')])}catch{main.textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรช';throw Error('load')}
-let data=state.data||{drivers:base.drivers,teams:base.teams,career_entries:base.career_entries}
-let year=Math.max(2026,...data.career_entries.map(e=>e.season)),series='all',password='',query='',team='',edit=0
+const storageKey="gridbook.roster.v1"
+const original=state.data||{drivers:base.drivers,teams:base.teams,career_entries:base.career_entries}
+let data=original
+try{data=JSON.parse(localStorage.getItem(storageKey))||original}catch{}
+let year=Math.max(2026,...data.career_entries.map(e=>e.season)),series='all',query='',team='',edit=0
 const find=(a,id)=>a.find(x=>x.id===+id),driver=id=>find(data.drivers,id),club=id=>find(data.teams,id)
 const next=a=>Math.max(0,...a.map(x=>x.id))+1
 const link=(url,t='ที่มา')=>url?.startsWith('https://')?'<a class="source" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+t+' ↗</a>':''
@@ -39,11 +42,10 @@ function teams(rows){
 }
 const field=(name,label,v='',attr='minlength="2" maxlength="80"')=>'<label>'+label+'<input required name="'+name+'" value="'+esc(v)+'" '+attr+'></label>'
 function settings(rows){
- if(!password)return '<form id="login" class="panel pad editor login">'+field('pass','รหัสผู้ดูแล','','type="password" autocomplete="current-password"')+'<button class="primary">เข้าสู่ระบบ</button></form>'
  let r=find(data.career_entries,edit),d=r&&driver(r.driver_id)
  const save='<button class="primary">บันทึก</button></form>'
  const entry='<label>ทีม'+select('team_id',data.teams,r?.team_id)+'</label><label>ระดับ'+select('series',levels,r?.series||series)+'</label>'+field('season','ฤดูกาล',r?.season||year,'type="number" min="1950" max="2100"')
- return '<div class="spread"><button class="primary" id="future">ฤดูกาลถัดไป →</button><button class="primary" id="exit">ออกจากระบบ</button></div><section class="panel pad gap newseason"><h2>'+(r?'แก้ไขนักแข่ง · ชื่อเปลี่ยนทุกปี':'เพิ่มนักแข่งใหม่')+'</h2><form id="person" class="editor">'+field('name','ชื่อ',d?.name)+field('nationality','ประเทศ',d?.nationality,'pattern="[A-Za-z]{3}" placeholder="THA"')+entry+save+(r?'<button id="cancel" class="primary">ยกเลิก</button>':'<details><summary>เพิ่มนักแข่งเดิมเข้าฤดูกาล</summary><form id="existing" class="editor">'+select('driver_id',data.drivers)+entry+save+'</details><details><summary>เพิ่มทีม</summary><form id="team" class="editor">'+field('name','ชื่อทีม')+save+'</details>')+'</section><section class="panel pad gap">'+rows.map(r=>row(r,true)).join('')+'</section>'
+ return '<p class="note" role="status">บันทึกการเปลี่ยนแปลงเฉพาะเบราว์เซอร์นี้ · ผู้ชมคนอื่นจะเห็นข้อมูลเดิม</p><div class="spread"><button class="primary" id="future" >ฤดูกาลถัดไป →</button><button class="primary" id="reset">คืนค่าเริ่มต้น</button></div><section class="panel pad gap newseason"><h2>'+(r?'แก้ไขนักแข่ง · ชื่อเปลี่ยนทุกปี':'เพิ่มนักแข่งใหม่')+'</h2><form id="person" class="editor">'+field('name','ชื่อ',d?.name)+field('nationality','ประเทศ',d?.nationality,'pattern="[A-Za-z]{3}" placeholder="THA"')+entry+save+(r?'<button id="cancel" class="primary">ยกเลิก</button>':'<details><summary>เพิ่มนักแข่งเดิมเข้าฤดูกาล</summary><form id="existing" class="editor">'+select('driver_id',data.drivers)+entry+save+'</details><details><summary>เพิ่มทีม</summary><form id="team" class="editor">'+field('name','ชื่อทีม')+save+'</details>')+'</section><section class="panel pad gap">'+rows.map(r=>row(r,true)).join('')+'</section>'
 }
 function render(){
  const [page,id]=(location.hash.slice(1)||'drivers').split('/')
@@ -70,15 +72,9 @@ function render(){
 function draw(){if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(render);else render()}
 onhashchange=()=>{edit=0;scrollTo(0,0);draw()}
 main.onchange=e=>{if(e.target.name==='year'){year=+e.target.value;edit=0;team='';draw()}}
-async function send(body,key=password){
- const res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)})
- const out=await res.json()
- if(!res.ok)throw Error(out.error||'บันทึกไม่สำเร็จ')
- return out
-}
 async function commit(copy,r){
- let out=await send({version:state.version,data:copy})
- state.version=out.version;data=copy;edit=0
+ try{localStorage.setItem(storageKey,JSON.stringify(copy))}catch{throw Error('บันทึกไม่ได้ กรุณาเปิดพื้นที่จัดเก็บข้อมูลของเบราว์เซอร์')}
+ data=copy;edit=0
  if(r){year=r.season;series=r.series}
  query=team='';render()
 }
@@ -86,7 +82,10 @@ main.onclick=async e=>{
  const b=e.target
  if(b.dataset.level){series=b.dataset.level;team='';edit=0}
  else if(b.id==='clear'){e.preventDefault();team=query='';series='all'}
- else if(b.id==='exit'){password='';edit=0}
+ else if(b.id==='reset'){
+  if(!confirm('ล้างการแก้ไขในเบราว์เซอร์นี้และกลับไปใช้ข้อมูลเริ่มต้น?'))return
+  localStorage.removeItem(storageKey);location.reload();return
+ }
  else if(b.id==='future'){year=Math.min(2100,year+1);edit=0}
  else if(b.id==='cancel')edit=0
  else if(b.dataset.edit){edit=+b.dataset.edit;scrollTo(0,0)}
@@ -101,7 +100,6 @@ main.onsubmit=async e=>{
  const f=e.target,v=Object.fromEntries(new FormData(f))
  try{
  if(f.id==='search'){query=v.q.trim();team=v.team;draw();return}
- if(f.id==='login'){await send({},v.pass);password=v.pass;render();return}
  const copy=structuredClone(data),a=copy.career_entries
  if(v.name&&v.name.trim().length<2)throw Error('ตรวจสอบชื่อ')
  if(f.id==='team'){
