@@ -1,6 +1,6 @@
 # IT234_2PLUS1
 
-[เปิดเว็บ GridBook Formula](https://gridbook-formula.wachirawit-jrea.workers.dev/)
+[เปิดเว็บ GridBook Formula](https://gridbook-formula.pages.dev/)
 
 # GridBook Formula
 IT234 · Two Plus One (2PLUS1)
