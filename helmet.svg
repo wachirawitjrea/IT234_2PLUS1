@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg"><symbol id="helmet" viewBox="0 0 180 148">
+<defs>
+<linearGradient id="shine" x2="0.45" y2="1"><stop stop-color="white" stop-opacity=".85"/><stop offset=".39" stop-color="white" stop-opacity="0"/><stop offset=".84" stop-color="#020411" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+<linearGradient id="visor" x2=".9" y2=".4"><stop stop-color="#030509"/><stop offset=".48" stop-color="#323e4b"/><stop offset=".64" stop-color="#8596a6"/><stop offset=".69" stop-color="#2c343f"/><stop offset=".98" stop-color="#080c17"/></linearGradient>
+<path id="shell" d="M31 101C14 57 40 18 88 17Q132 15 144 59L140 84L157 117Q119 134 80 129L61 114Z"/>
+</defs><ellipse cx="98" cy="133" rx="66" ry="5" opacity=".38"/>
+<use href="#shell" fill="currentColor"/>
+<path fill="#161c25" d="M32 55Q49 34 80 33L121 32 105 39Q50 39 32 77ZM27 84L71 62 70 75 30 98ZM32 101L69 82 93 103 151 107 154 113 85 117Z"/>
+<path fill="#f1f2f5" d="M26 74L55 52 106 43 82 53 56 57ZM35 100L70 86 97 106 85 105 66 92ZM42 103L83 113 156 115 157 118 84 120Z"/>
+<use href="#shell" fill="url(#shine)"/>
+<path fill="url(#visor)" stroke="#060b15" stroke-width="4" d="M71 57L143 52Q152 63 145 89L106 90Q91 89 78 77L67 66Z"/>
+<path d="M72 61L146 56M107 87H145" stroke="white" stroke-opacity=".55" stroke-width="1.5"/>
+<path d="M68 57L143 51 145 58 71 64Z" fill="#10151c"/>
+<circle cx="73" cy="68" r="8" fill="#10141b" stroke="#87919b"/><circle cx="73" cy="68" r="3" fill="currentColor"/>
+<path d="M116 98l28-2m-22 6 24-2M82 128Q118 133 157 117" stroke="#080b10" stroke-width="4"/>
+</symbol></svg>

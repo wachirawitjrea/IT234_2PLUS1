@@ -1,0 +1,7 @@
+seed.json
+worker.js
+.dev.vars*
+.env*
+.wrangler/
+node_modules/
+*admin*.txt

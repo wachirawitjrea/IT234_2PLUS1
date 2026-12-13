@@ -1,0 +1,1 @@
+{"teams":[{"id":1,"name":"Example Racing"}],"drivers":[{"id":1,"name":"Example Driver","nationality":"THA"}],"career_entries":[{"id":1,"driver_id":1,"team_id":1,"series":"F1","season":2026}],"season_results":[],"deals":[],"photos":{},"colors":{"Example Racing":"#c0fa49"}}
