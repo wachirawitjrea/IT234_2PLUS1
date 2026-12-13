@@ -13,3 +13,5 @@ const code=await (await worker.fetch(new Request(origin+'/client.js'),env)).text
 assert(!code.includes('type="password"'))
 assert(code.includes('localStorage.setItem'))
 console.log('OK')
+assert(!code.includes('ที่มา') && !code.includes('class="source"') && !code.includes('target="_blank"'))
+for(const key of ['board-rank','board-team','board-score']) assert(code.includes(key))

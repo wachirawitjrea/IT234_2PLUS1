@@ -7,10 +7,10 @@ const storageKey="gridbook.roster.v1"
 const original=state.data||{drivers:base.drivers,teams:base.teams,career_entries:base.career_entries}
 let data=original
 try{data=JSON.parse(localStorage.getItem(storageKey))||original}catch{}
+for(const team of data.teams)team.name=team.name.replace(/\s+---(?:\s*\|\s*---)+$/,'')
 let year=Math.max(2026,...data.career_entries.map(e=>e.season)),series='all',query='',team='',edit=0
 const find=(a,id)=>a.find(x=>x.id===+id),driver=id=>find(data.drivers,id),club=id=>find(data.teams,id)
 const next=a=>Math.max(0,...a.map(x=>x.id))+1
-const link=(url,t='ที่มา')=>url?.startsWith('https://')?'<a class="source" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+t+' ↗</a>':''
 const badge=s=>'<span class="badge '+s+'">'+s+'</span>'
 const option=(v,t,s)=>'<option value="'+esc(v)+'" '+(v==s?'selected':'')+'>'+esc(t)+'</option>'
 const select=(k,a,v)=>'<select name="'+k+'" required>'+a.map(x=>option(x.id??x,x.name??x,v)).join('')+'</select>'
@@ -26,12 +26,12 @@ function card(r){
  return '<a class="panel driver" style="--team:'+color(r)+'" href="#driver/'+r.id+'">'+portrait(r)+'<div class="pad"><small>'+esc(d.nationality)+'</small><h2>'+esc(d.name)+'</h2><div class="spread"><span class="teamcol">'+esc(club(r.team_id).name)+'</span> ↗</div></div></a>'
 }
 function deals(id){
- return '<div class="grid">'+base.deals.filter(c=>id?c.driver_id==id:series==='all'||c.series===series).map(c=>'<article class="panel pad"><h2>'+esc(driver(c.driver_id).name)+'</h2>'+esc(c.team)+' · '+c.series+'<p>'+esc(c.begin)+' → '+esc(c.finish)+'</p><p>เงินเดือนต่อปี '+(c.amount?c.amount.toLocaleString()+' '+esc(c.currency)+(c.pay_kind==='reported'?' (สื่อประเมิน) '+link(c.pay_source):''):'ไม่เปิดเผย')+'</p>'+link(c.source,'สัญญา')+'</article>').join('')+'</div>'
+ return '<div class="grid">'+base.deals.filter(c=>id?c.driver_id==id:series==='all'||c.series===series).map(c=>'<article class="panel pad"><h2>'+esc(driver(c.driver_id).name)+'</h2>'+esc(c.team)+' · '+c.series+'<p>'+esc(c.begin)+' → '+esc(c.finish)+'</p><p>เงินเดือนต่อปี '+(c.amount?c.amount.toLocaleString()+' '+esc(c.currency)+(c.pay_kind==='reported'?' (สื่อประเมิน) ':''):'ไม่เปิดเผย')+'</p>'+'</article>').join('')+'</div>'
 }
 const result=r=>base.season_results.find(x=>x.career_entry_id===r.id)
 function row(r,admin=false){
  let s=result(r)
- return '<div class="row manage"><a href="#driver/'+r.id+'">'+esc(driver(r.driver_id).name)+'</a>'+badge(r.series)+' '+r.season+' · '+esc(club(r.team_id).name)+(s?' · อันดับ '+(s.position??'–')+' · '+(s.points??'–')+' คะแนน '+link(s.source):'')+link(r.source)+(admin?'<button data-edit="'+r.id+'">แก้ไข</button>'+(!s?'<button data-del="'+r.id+'">ลบ</button>':''):'')+'</div>'
+ return '<div class="row manage"><a href="#driver/'+r.id+'">'+esc(driver(r.driver_id).name)+'</a>'+badge(r.series)+' '+r.season+' · '+esc(club(r.team_id).name)+(s?' · อันดับ '+(s.position??'–')+' · '+(s.points??'–')+' คะแนน ':'')+(admin?'<button data-edit="'+r.id+'">แก้ไข</button>'+(!s?'<button data-del="'+r.id+'">ลบ</button>':''):'')+'</div>'
 }
 function teams(rows){
  const tiles=['','McLaren','Ferrari','Mercedes','Red Bull Racing','Williams','Racing Bulls','Aston Martin','Haas F1 Team','Audi','Alpine','Cadillac']
@@ -47,6 +47,19 @@ function settings(rows){
  const entry='<label>ทีม'+select('team_id',data.teams,r?.team_id)+'</label><label>ระดับ'+select('series',levels,r?.series||series)+'</label>'+field('season','ฤดูกาล',r?.season||year,'type="number" min="1950" max="2100"')
  return '<p class="note" role="status">บันทึกการเปลี่ยนแปลงเฉพาะเบราว์เซอร์นี้ · ผู้ชมคนอื่นจะเห็นข้อมูลเดิม</p><div class="spread"><button class="primary" id="future" >ฤดูกาลถัดไป →</button><button class="primary" id="reset">คืนค่าเริ่มต้น</button></div><section class="panel pad gap newseason"><h2>'+(r?'แก้ไขนักแข่ง · ชื่อเปลี่ยนทุกปี':'เพิ่มนักแข่งใหม่')+'</h2><form id="person" class="editor">'+field('name','ชื่อ',d?.name)+field('nationality','ประเทศ',d?.nationality,'pattern="[A-Za-z]{3}" placeholder="THA"')+entry+save+(r?'<button id="cancel" class="primary">ยกเลิก</button>':'<details><summary>เพิ่มนักแข่งเดิมเข้าฤดูกาล</summary><form id="existing" class="editor">'+select('driver_id',data.drivers)+entry+save+'</details><details><summary>เพิ่มทีม</summary><form id="team" class="editor">'+field('name','ชื่อทีม')+save+'</details>')+'</section><section class="panel pad gap">'+rows.map(r=>row(r,true)).join('')+'</section>'
 }
+function dashboard(rows){
+ const summary='<p class="board-count">'+new Set(rows.map(r=>r.driver_id)).size+' นักแข่ง <span>·</span> '+new Set(rows.map(r=>club(r.team_id).name)).size+' ทีม</p>'
+ if(!rows.length)return '<p class="panel pad">ยังไม่มีรายชื่อในฤดูกาลนี้</p>'
+ return summary+levels.map(level=>{
+  const group=rows.filter(r=>r.series===level)
+  if(!group.length)return ''
+  return '<section class="panel standings"><div class="board-top">'+badge(level)+'<h2>อันดับนักแข่ง</h2><small>'+year+'</small></div><div class="board-labels" aria-hidden="true"><span>อันดับ</span><span>นักแข่ง</span><span>ทีม</span><span>คะแนน</span></div>'+group.map(r=>{
+    const s=result(r),rank=s?.position??'–',points=s?.points??'–'
+    return '<a class="board-line" href="#driver/'+r.id+'" style="--team:'+color(r)+'"><span class="board-rank" data-place="'+rank+'"><small>อันดับ</small><b>'+rank+'</b></span><strong>'+esc(driver(r.driver_id).name)+'</strong><span class="board-team"><small>ทีม</small><span>'+esc(club(r.team_id).name)+'</span></span><span class="board-score"><small>คะแนน</small><b>'+points+'</b></span></a>'
+  }).join('')+'</section>'
+ }).join('')
+}
+
 function render(){
  const [page,id]=(location.hash.slice(1)||'drivers').split('/')
  const titles={drivers:'Drivers',teams:'Teams',dashboard:'Dashboard',contracts:'Contracts',settings:'ตั้งค่า'}
@@ -57,16 +70,16 @@ function render(){
  let r=find(data.career_entries,id)
  if(page==='driver'&&r){
  let d=driver(r.driver_id)
- h='<a href="#drivers" class="back">← Drivers</a><div class="profile"><section class="panel person" style="--team:'+color(r)+'">'+portrait(r)+'<div class="pad"><h1>'+esc(d.name)+'</h1>'+esc(d.nationality)+' · '+esc(club(r.team_id).name)+' '+link(d.source)+'</div></section><div class="details"><section class="panel pad"><h2>ประวัติทีมและผลการแข่งขัน</h2>'+data.career_entries.filter(e=>e.driver_id===d.id).sort((a,b)=>b.season-a.season).map(e=>row(e)).join('')+'</section><h2>สัญญา</h2>'+(base.deals.some(c=>c.driver_id===d.id)?deals(d.id):'ไม่มีข้อมูลยืนยัน')+'</div></div>'
+ h='<a href="#drivers" class="back">← Drivers</a><div class="profile"><section class="panel person" style="--team:'+color(r)+'">'+portrait(r)+'<div class="pad"><h1>'+esc(d.name)+'</h1>'+esc(d.nationality)+' · '+esc(club(r.team_id).name)+' '+'</div></section><div class="details"><section class="panel pad"><h2>ประวัติทีมและผลการแข่งขัน</h2>'+data.career_entries.filter(e=>e.driver_id===d.id).sort((a,b)=>b.season-a.season).map(e=>row(e)).join('')+'</section><h2>สัญญา</h2>'+(base.deals.some(c=>c.driver_id===d.id)?deals(d.id):'ไม่มีข้อมูลยืนยัน')+'</div></div>'
  }else if(page==='settings')h+=settings(rows)
  else if(page==='contracts')h+=deals()
  else if(page==='teams')h+=teams(rows)
- else if(page==='dashboard')h+='<section class="panel pad"><h2>'+new Set(rows.map(r=>r.driver_id)).size+' นักแข่ง · '+new Set(rows.map(r=>r.team_id)).size+' ทีม</h2>'+rows.map(r=>row(r)).join('')+'</section>'
+ else if(page==='dashboard')h+=dashboard(rows)
  else{
  const shown=rows.filter(r=>(!team||r.team_id==team)&&driver(r.driver_id).name.toLowerCase().includes(query.toLowerCase()))
  h+='<form class="search" id="search"><input type="search" name="q" placeholder="ค้นหาชื่อนักแข่ง" value="'+esc(query)+'"><select name="team">'+option('','ทุกทีม',team)+data.teams.map(t=>option(t.id,t.name,team)).join('')+'</select><button class="primary">ค้นหา</button><a href="#drivers" id="clear">ล้างตัวกรอง</a></form><p class="meta">'+shown.length+' รายการ</p><div class="cards">'+shown.map(card).join('')+'</div>'
  }
- main.innerHTML=h+'<p class="note">ข้อมูลตั้งต้นปี 2025–2026 ครอบคลุมบางสนาม · ภาพ F1 Oversteer, Formula 1, FIA Formula 2 และ Formula 3</p>'
+ main.innerHTML=h+'<p class="note">ข้อมูลตั้งต้นปี 2025–2026 ครอบคลุมบางสนาม</p>'
  main.querySelectorAll('.face').forEach(img=>{img.onload=()=>img.previousElementSibling.hidden=true;img.onerror=()=>img.remove()})
 }
 function draw(){if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(render);else render()}
