@@ -3,10 +3,14 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const get=async url=>{let r=await fetch(url);if(!r.ok)throw Error();return r.json()}
 let base,state
 try{[base,state]=await Promise.all([get('/seed.json'),get('/api')])}catch{main.textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรช';throw Error('load')}
-const storageKey="gridbook.roster.v1"
-const original=state.data||{drivers:base.drivers,teams:base.teams,career_entries:base.career_entries}
-let data=original
-try{data=JSON.parse(localStorage.getItem(storageKey))||original}catch{}
+const admin=location.pathname==='/admin'||location.pathname==='/admin/'
+if(admin){
+ await get('/admin/session')
+ document.querySelector('#tools').innerHTML='<div class="mode"><a class="on" href="#settings">⚙ ตั้งค่า</a></div>'
+}
+const fresh=()=>({drivers:base.drivers,teams:base.teams,career_entries:base.career_entries,season_results:base.season_results})
+let data=state.data||fresh()
+data.season_results??=base.season_results
 for(const team of data.teams)team.name=team.name.replace(/\s+---(?:\s*\|\s*---)+$/,'')
 let year=Math.max(2026,...data.career_entries.map(e=>e.season)),series='all',query='',team='',edit=0
 const find=(a,id)=>a.find(x=>x.id===+id),driver=id=>find(data.drivers,id),club=id=>find(data.teams,id)
@@ -16,10 +20,27 @@ const option=(v,t,s)=>'<option value="'+esc(v)+'" '+(v==s?'selected':'')+'>'+esc
 const select=(k,a,v)=>'<select name="'+k+'" required>'+a.map(x=>option(x.id??x,x.name??x,v)).join('')+'</select>'
 const levels=['F1','F2','F3']
 const color=r=>base.colors[club(r.team_id).name]||'#c0fa49'
-const photo=(r,car=false)=>r.season===2026&&base.photos[r.series.toLowerCase()+'-'+r.team_id+(car?'':'-'+r.driver_id)]
+const portraits=new Map()
+for(const [key,url] of Object.entries(base.photos||{})){
+ const parts=key.split('-')
+ if(parts.length===3)portraits.set(+parts[2],url)
+}
+function photo(r,car=false){
+ const key=r.series.toLowerCase()+'-'+r.team_id
+ if(car)return base.cars?.[r.season+'-'+key]||(r.season===2026&&base.photos[key])
+ return base.photos[key+'-'+r.driver_id]||portraits.get(r.driver_id)||base.faces?.[r.driver_id]
+}
+function face(r,url){
+ const kind=base.crops?.[r.driver_id]||'suit'
+ return '<img class="face '+kind+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'">'
+}
+function thumb(r){
+ const url=photo(r)
+ return '<span class="headshot" aria-hidden="true"><em>'+esc(driver(r.driver_id).name.split(/ +/).map(t=>t[0]).slice(0,2).join(''))+'</em>'+(url?face(r,url):'')+'</span>'
+}
 function portrait(r){
  let url=photo(r)
- return '<div class="portrait" style="view-transition-name:racer-'+r.id+'"><div class="spread">'+badge(r.series)+'<span>'+r.season+'</span></div><em>'+esc(driver(r.driver_id).name.split(/ +/).map(t=>t[0]).slice(0,2).join(''))+'</em>'+(url?'<img loading="lazy" class="face" alt="" src="'+esc(url)+'">':'')+'</div>'
+ return '<div class="portrait" style="view-transition-name:racer-'+r.id+'"><div class="spread">'+badge(r.series)+'<span>'+r.season+'</span></div><em>'+esc(driver(r.driver_id).name.split(/ +/).map(t=>t[0]).slice(0,2).join(''))+'</em>'+(url?face(r,url):'')+'</div>'
 }
 function card(r){
  let d=driver(r.driver_id)
@@ -28,24 +49,26 @@ function card(r){
 function deals(id){
  return '<div class="grid">'+base.deals.filter(c=>id?c.driver_id==id:series==='all'||c.series===series).map(c=>'<article class="panel pad"><h2>'+esc(driver(c.driver_id).name)+'</h2>'+esc(c.team)+' · '+c.series+'<p>'+esc(c.begin)+' → '+esc(c.finish)+'</p><p>เงินเดือนต่อปี '+(c.amount?c.amount.toLocaleString()+' '+esc(c.currency)+(c.pay_kind==='reported'?' (สื่อประเมิน) ':''):'ไม่เปิดเผย')+'</p>'+'</article>').join('')+'</div>'
 }
-const result=r=>base.season_results.find(x=>x.career_entry_id===r.id)
+const result=r=>data.season_results.find(x=>x.career_entry_id===r.id)
 function row(r,admin=false){
  let s=result(r)
+ if(!admin)return '<div class="history-item"><span>'+badge(r.series)+' '+r.season+'</span><b style="--team:'+color(r)+'">'+esc(club(r.team_id).name)+'</b>'+(s?'<div>อันดับ '+(s.position??'–')+' <strong>'+(s.points??'–')+' คะแนน</strong></div>':'')+'</div>'
  return '<div class="row manage"><a href="#driver/'+r.id+'">'+esc(driver(r.driver_id).name)+'</a>'+badge(r.series)+' '+r.season+' · '+esc(club(r.team_id).name)+(s?' · อันดับ '+(s.position??'–')+' · '+(s.points??'–')+' คะแนน ':'')+(admin?'<button data-edit="'+r.id+'">แก้ไข</button>'+(!s?'<button data-del="'+r.id+'">ลบ</button>':''):'')+'</div>'
 }
 function teams(rows){
  const tiles=['','McLaren','Ferrari','Mercedes','Red Bull Racing','Williams','Racing Bulls','Aston Martin','Haas F1 Team','Audi','Alpine','Cadillac']
- return '<div class="grid">'+Object.values(Object.groupBy(rows,r=>r.series+'-'+r.team_id)).map(group=>{
+ return '<div class="grid">'+Object.values(rows.reduce((groups,r)=>{const key=r.series+'-'+club(r.team_id).name;(groups[key]??=[]).push(r);return groups},{})).map(group=>{
  let r=group[0],t=club(r.team_id).name,i=tiles.indexOf(t),car=photo(r,true)
- return '<section class="panel club" style="--team:'+color(r)+'"><div class="panelhead"><h2>'+esc(t)+'</h2>'+badge(r.series)+'</div>'+(year===2026&&r.series==='F1'&&i>0?'<div class="livery" style="--x:'+(i%2?83.76:17.82)+'%;--y:'+((47+157.8*Math.floor(i/2))/880*100)+'%"></div>':car?'<img class="racecar" loading="lazy" src="'+esc(car)+'">':'')+group.map(e=>'<a class="row spread" href="#driver/'+e.id+'">'+esc(driver(e.driver_id).name)+' ↗</a>').join('')+'</section>'
+ return '<section class="panel club" style="--team:'+color(r)+'"><div class="panelhead"><h2>'+esc(t)+'</h2>'+badge(r.series)+'</div>'+(car?'<img class="racecar" loading="lazy" decoding="async" alt="'+esc(t)+' '+year+'" src="'+esc(car)+'">':year===2026&&r.series==='F1'&&i>0?'<div class="livery" style="--x:'+(i%2?83.76:17.82)+'%;--y:'+((47+157.8*Math.floor(i/2))/880*100)+'%"></div>' :'')+group.map(e=>'<a class="row spread" href="#driver/'+e.id+'">'+esc(driver(e.driver_id).name)+' ↗</a>').join('')+'</section>'
  }).join('')+'</div>'
 }
 const field=(name,label,v='',attr='minlength="2" maxlength="80"')=>'<label>'+label+'<input required name="'+name+'" value="'+esc(v)+'" '+attr+'></label>'
 function settings(rows){
  let r=find(data.career_entries,edit),d=r&&driver(r.driver_id)
- const save='<button class="primary">บันทึก</button></form>'
- const entry='<label>ทีม'+select('team_id',data.teams,r?.team_id)+'</label><label>ระดับ'+select('series',levels,r?.series||series)+'</label>'+field('season','ฤดูกาล',r?.season||year,'type="number" min="1950" max="2100"')
- return '<p class="note" role="status">บันทึกการเปลี่ยนแปลงเฉพาะเบราว์เซอร์นี้ · ผู้ชมคนอื่นจะเห็นข้อมูลเดิม</p><div class="spread"><button class="primary" id="future" >ฤดูกาลถัดไป →</button><button class="primary" id="reset">คืนค่าเริ่มต้น</button></div><section class="panel pad gap newseason"><h2>'+(r?'แก้ไขนักแข่ง · ชื่อเปลี่ยนทุกปี':'เพิ่มนักแข่งใหม่')+'</h2><form id="person" class="editor">'+field('name','ชื่อ',d?.name)+field('nationality','ประเทศ',d?.nationality,'pattern="[A-Za-z]{3}" placeholder="THA"')+entry+save+(r?'<button id="cancel" class="primary">ยกเลิก</button>':'<details><summary>เพิ่มนักแข่งเดิมเข้าฤดูกาล</summary><form id="existing" class="editor">'+select('driver_id',data.drivers)+entry+save+'</details><details><summary>เพิ่มทีม</summary><form id="team" class="editor">'+field('name','ชื่อทีม')+save+'</details>')+'</section><section class="panel pad gap">'+rows.map(r=>row(r,true)).join('')+'</section>'
+ const save='<button class="primary">บันทึกและเผยแพร่</button></form>'
+ const stat=r&&result(r)
+ const entry='<label>ทีม'+select('team_id',data.teams,r?.team_id)+'</label><label>ระดับ'+select('series',levels,r?.series||series)+'</label>'+field('season','ฤดูกาล',r?.season||year,'type="number" min="1950" max="2100"')+field('position','อันดับ',stat?.position??'','type="number" min="1" max="200"').replace('required','')+field('points','คะแนน',stat?.points??'','type="number" min="-1000" max="10000" step="0.01"').replace('required','')
+ return '<p class="note" role="status">เมื่อกดบันทึก ผู้ชมทุกคนจะเห็นข้อมูลใหม่ · เว้นอันดับและคะแนนว่างหากยังไม่มีผล</p><div class="spread"><button class="primary" id="future" >ฤดูกาลถัดไป →</button><a href="/cdn-cgi/access/logout">ออกจากระบบ</a></div><section class="panel pad gap newseason"><h2>'+(r?'แก้ไขนักแข่ง · ชื่อเปลี่ยนทุกปี':'เพิ่มนักแข่งใหม่')+'</h2><form id="person" class="editor">'+field('name','ชื่อ',d?.name)+field('nationality','ประเทศ',d?.nationality,'pattern="[A-Za-z]{3}" placeholder="THA"')+entry+save+(r?'<button id="cancel" class="primary">ยกเลิก</button>':'<details><summary>เพิ่มนักแข่งเดิมเข้าฤดูกาล</summary><form id="existing" class="editor">'+select('driver_id',data.drivers)+entry+save+'</details><details><summary>เพิ่มทีม</summary><form id="team" class="editor">'+field('name','ชื่อทีม')+save+'</details>')+'</section><section class="panel pad gap">'+rows.map(r=>row(r,true)).join('')+'</section>'
 }
 function dashboard(rows){
  const summary='<p class="board-count">'+new Set(rows.map(r=>r.driver_id)).size+' นักแข่ง <span>·</span> '+new Set(rows.map(r=>club(r.team_id).name)).size+' ทีม</p>'
@@ -53,52 +76,54 @@ function dashboard(rows){
  return summary+levels.map(level=>{
   const group=rows.filter(r=>r.series===level)
   if(!group.length)return ''
-  return '<section class="panel standings"><div class="board-top">'+badge(level)+'<h2>อันดับนักแข่ง</h2><small>'+year+'</small></div><div class="board-labels" aria-hidden="true"><span>อันดับ</span><span>นักแข่ง</span><span>ทีม</span><span>คะแนน</span></div>'+group.map(r=>{
+  return '<section class="panel standings"><div class="board-top">'+badge(level)+'<h2>อันดับนักแข่ง</h2><small>'+year+'</small></div><div class="board-labels" aria-hidden="true"><span>อันดับ</span><span>นักแข่ง</span><span>ทีม</span><span>คะแนน</span><span></span></div>'+group.map(r=>{
     const s=result(r),rank=s?.position??'–',points=s?.points??'–'
-    return '<a class="board-line" href="#driver/'+r.id+'" style="--team:'+color(r)+'"><span class="board-rank" data-place="'+rank+'"><small>อันดับ</small><b>'+rank+'</b></span><strong>'+esc(driver(r.driver_id).name)+'</strong><span class="board-team"><small>ทีม</small><span>'+esc(club(r.team_id).name)+'</span></span><span class="board-score"><small>คะแนน</small><b>'+points+'</b></span></a>'
+    return '<a class="board-line" href="#driver/'+r.id+'" style="--team:'+color(r)+'"><span class="board-rank" data-place="'+rank+'"><small>อันดับ</small><b>'+rank+'</b></span><strong>'+esc(driver(r.driver_id).name)+'</strong><span class="board-team"><small>ทีม</small><span>'+esc(club(r.team_id).name)+'</span></span><span class="board-score"><small>คะแนน</small><b>'+points+'</b></span>'+thumb(r)+'</a>'
   }).join('')+'</section>'
  }).join('')
 }
 
 function render(){
- const [page,id]=(location.hash.slice(1)||'drivers').split('/')
+ let [page,id]=(location.hash.slice(1)||(admin?'settings':'drivers')).split('/')
+ if(page==='settings'&&!admin)page='drivers'
  const titles={drivers:'Drivers',teams:'Teams',dashboard:'Dashboard',contracts:'Contracts',settings:'ตั้งค่า'}
- document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+(page==='driver'?'drivers':page)?'page':'false'))
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(page==='driver'?'drivers':page)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
  let rows=data.career_entries.filter(r=>r.season===year&&(series==='all'||r.series===series)).sort((a,b)=>a.series.localeCompare(b.series)||(result(a)?.position??999)-(result(b)?.position??999)||driver(a.driver_id).name.localeCompare(driver(b.driver_id).name))
  const years=[...new Set([year,...data.career_entries.map(x=>x.season)])].sort((a,b)=>b-a)
  let h='<div class="heading"><div><h1>'+esc(titles[page]||'Drivers')+'</h1><span class="sub">'+(page==='contracts'?'ข้อมูลสัญญา ณ 16 ต.ค. 2026':'ฤดูกาล '+year)+'</span></div><div class="filters">'+(page==='contracts'?'':'<label class="year">'+select('year',years,year)+'</label>')+'<div class="segments">'+['all',...levels].map(s=>'<button class="'+s+(series===s?' chosen':'')+'" data-level="'+s+'">'+(s==='all'?'ทั้งหมด':s)+'</button>').join('')+'</div></div></div>'
  let r=find(data.career_entries,id)
  if(page==='driver'&&r){
  let d=driver(r.driver_id)
- h='<a href="#drivers" class="back">← Drivers</a><div class="profile"><section class="panel person" style="--team:'+color(r)+'">'+portrait(r)+'<div class="pad"><h1>'+esc(d.name)+'</h1>'+esc(d.nationality)+' · '+esc(club(r.team_id).name)+' '+'</div></section><div class="details"><section class="panel pad"><h2>ประวัติทีมและผลการแข่งขัน</h2>'+data.career_entries.filter(e=>e.driver_id===d.id).sort((a,b)=>b.season-a.season).map(e=>row(e)).join('')+'</section><h2>สัญญา</h2>'+(base.deals.some(c=>c.driver_id===d.id)?deals(d.id):'ไม่มีข้อมูลยืนยัน')+'</div></div>'
+ h='<a href="#drivers" class="back">← Drivers</a><div class="profile"><section class="panel person" style="--team:'+color(r)+'">'+portrait(r)+'<div class="pad"><h1>'+esc(d.name)+'</h1>'+esc(d.nationality)+' · '+esc(club(r.team_id).name)+(d.id===23&&base.crops?.[23]==='composite'?'<small>ภาพตัดต่อ</small>':'')+'</div></section><div class="details"><section class="panel pad"><h2>ประวัติทีมและผลการแข่งขัน</h2>'+data.career_entries.filter(e=>e.driver_id===d.id).sort((a,b)=>b.season-a.season).map(e=>row(e)).join('')+'</section><h2>สัญญา</h2>'+(base.deals.some(c=>c.driver_id===d.id)?deals(d.id):'ไม่มีข้อมูลยืนยัน')+'</div></div>'
  }else if(page==='settings')h+=settings(rows)
  else if(page==='contracts')h+=deals()
  else if(page==='teams')h+=teams(rows)
  else if(page==='dashboard')h+=dashboard(rows)
  else{
- const shown=rows.filter(r=>(!team||r.team_id==team)&&driver(r.driver_id).name.toLowerCase().includes(query.toLowerCase()))
- h+='<form class="search" id="search"><input type="search" name="q" placeholder="ค้นหาชื่อนักแข่ง" value="'+esc(query)+'"><select name="team">'+option('','ทุกทีม',team)+data.teams.map(t=>option(t.id,t.name,team)).join('')+'</select><button class="primary">ค้นหา</button><a href="#drivers" id="clear">ล้างตัวกรอง</a></form><p class="meta">'+shown.length+' รายการ</p><div class="cards">'+shown.map(card).join('')+'</div>'
+ const options=[...new Set(rows.map(r=>club(r.team_id).name))].sort((a,b)=>a.localeCompare(b))
+ if(!options.includes(team))team=''
+ const shown=rows.filter(r=>(!team||club(r.team_id).name===team)&&driver(r.driver_id).name.toLowerCase().includes(query.toLowerCase()))
+ h+='<form class="search" id="search"><input type="search" name="q" placeholder="ค้นหาชื่อนักแข่ง" value="'+esc(query)+'"><select name="team">'+option('','ทุกทีม',team)+options.map(t=>option(t,t,team)).join('')+'</select><button class="primary">ค้นหา</button><a href="#drivers" id="clear">ล้างตัวกรอง</a></form><p class="meta">'+shown.length+' รายการ</p><div class="cards">'+shown.map(card).join('')+'</div>'
  }
  main.innerHTML=h+'<p class="note">ข้อมูลตั้งต้นปี 2025–2026 ครอบคลุมบางสนาม</p>'
- main.querySelectorAll('.face').forEach(img=>{img.onload=()=>img.previousElementSibling.hidden=true;img.onerror=()=>img.remove()})
+ main.querySelectorAll('.face').forEach(img=>{const done=()=>{if(img.naturalWidth)img.previousElementSibling.hidden=true;else img.remove()};img.onload=img.onerror=done;if(img.complete)done()})
 }
 function draw(){if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(render);else render()}
 onhashchange=()=>{edit=0;scrollTo(0,0);draw()}
-main.onchange=e=>{if(e.target.name==='year'){year=+e.target.value;edit=0;team='';draw()}}
+main.onchange=e=>{if(e.target.name==='team'&&e.target.form?.id==='search'){e.target.form.requestSubmit();return}if(e.target.name==='year'){year=+e.target.value;edit=0;team='';draw()}}
 async function commit(copy,r){
- try{localStorage.setItem(storageKey,JSON.stringify(copy))}catch{throw Error('บันทึกไม่ได้ กรุณาเปิดพื้นที่จัดเก็บข้อมูลของเบราว์เซอร์')}
+ if(!admin)throw Error('ต้องเข้าสู่ระบบ')
+ const res=await fetch('/admin/save',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:state.version,data:copy})})
+ if(!res.ok)throw Error(res.status===409?'มีการบันทึกจากหน้าต่างอื่น กรุณาโหลดใหม่':'บันทึกไม่ได้ ตรวจข้อมูลหรือเข้าสู่ระบบอีกครั้ง')
+ state.version=(await res.json()).version
  data=copy;edit=0
  if(r){year=r.season;series=r.series}
- query=team='';render()
+ query=team='';render();main.insertAdjacentHTML('afterbegin','<p class="message" role="status">เผยแพร่ข้อมูลแล้ว</p>')
 }
 main.onclick=async e=>{
  const b=e.target
  if(b.dataset.level){series=b.dataset.level;team='';edit=0}
  else if(b.id==='clear'){e.preventDefault();team=query='';series='all'}
- else if(b.id==='reset'){
-  if(!confirm('ล้างการแก้ไขในเบราว์เซอร์นี้และกลับไปใช้ข้อมูลเริ่มต้น?'))return
-  localStorage.removeItem(storageKey);location.reload();return
- }
  else if(b.id==='future'){year=Math.min(2100,year+1);edit=0}
  else if(b.id==='cancel')edit=0
  else if(b.dataset.edit){edit=+b.dataset.edit;scrollTo(0,0)}
@@ -129,7 +154,22 @@ main.onsubmit=async e=>{
  if(a.some(x=>x.id!==edit&&x.driver_id===did&&x.season===+v.season&&x.series===v.series&&x.team_id===+v.team_id))throw Error('มีรายการนี้แล้ว')
  if(!r){r={id:next(a),driver_id:did};a.push(r)}
  Object.assign(r,{team_id:+v.team_id,series:v.series,season:+v.season,source:null})
+ copy.season_results=copy.season_results.filter(x=>x.career_entry_id!==r.id)
+ if(v.position||v.points)copy.season_results.push({id:next(copy.season_results),career_entry_id:r.id,position:v.position?+v.position:null,points:v.points?+v.points:null})
  await commit(copy,r)
  }catch(err){alert(err.message)}
 }
 render()
+async function refresh(){
+ if(admin||document.hidden||document.activeElement?.matches('input,select'))return
+ try{
+  const incoming=await get('/api')
+  if(incoming.version>state.version&&incoming.data){
+   const last=Math.max(...data.career_entries.map(r=>r.season))
+   state=incoming;data=incoming.data
+   if(year===last)year=Math.max(year,...data.career_entries.map(r=>r.season))
+   render()
+  }
+ }catch{}
+}
+if(!admin){setInterval(refresh,60000);document.addEventListener('visibilitychange',refresh)}
