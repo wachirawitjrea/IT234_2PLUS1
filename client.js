@@ -92,11 +92,30 @@ function row(r,admin=false){
  if(!admin)return '<div class="history-item"><span>'+badge(r.series)+' '+r.season+'</span><b style="--team:'+color(r)+'">'+esc(club(r.team_id).name)+'</b>'+(s?'<div>อันดับ '+(s.position??'–')+' <strong>'+(s.points??'–')+' คะแนน</strong></div>':'')+'</div>'
  return '<div class="row manage"><a href="#driver/'+r.id+'">'+esc(driver(r.driver_id).name)+'</a>'+badge(r.series)+' '+r.season+' · '+esc(club(r.team_id).name)+(s?' · อันดับ '+(s.position??'–')+' · '+(s.points??'–')+' คะแนน ':'')+(admin?'<button data-edit="'+r.id+'">แก้ไข</button>'+(!s?'<button data-del="'+r.id+'">ลบ</button>':''):'')+'</div>'
 }
+// Final race lineups for F1 teams with midseason changes. Keep career entries intact.
+const racePairs={
+ 2025:{
+  'Red Bull Racing':['Max Verstappen','Yuki Tsunoda'],
+  'Racing Bulls':['Isack Hadjar','Liam Lawson'],
+  'Alpine':['Pierre Gasly','Franco Colapinto']
+ },
+ 2026:{
+  'Racing Bulls':['Liam Lawson','Arvid Lindblad'],
+  'Haas F1 Team':['Oliver Bearman','Rafael Camara']
+ }
+}
+function teamLineup(group){
+ const r=group[0]
+ if(r.series!=='F1')return group
+ const pair=racePairs[r.season]?.[club(r.team_id).name]
+ const active=pair?group.filter(e=>pair.includes(driver(e.driver_id).name)):group
+ return [...new Map(active.map(e=>[e.driver_id,e])).values()].slice(0,2)
+}
 function teams(rows){
  const tiles=['','McLaren','Ferrari','Mercedes','Red Bull Racing','Williams','Racing Bulls','Aston Martin','Haas F1 Team','Audi','Alpine','Cadillac']
  return '<div class="grid">'+Object.values(rows.reduce((groups,r)=>{const key=r.series+'-'+club(r.team_id).name;(groups[key]??=[]).push(r);return groups},{})).map(group=>{
  let r=group[0],t=club(r.team_id).name,i=tiles.indexOf(t),car=photo(r,true)
- return '<section class="panel club" style="--team:'+color(r)+'"><div class="panelhead"><h2>'+esc(t)+'</h2>'+badge(r.series)+'</div>'+(car?'<img class="racecar" referrerpolicy="no-referrer" loading="'+(r.series==='F1'?'eager':'lazy')+'" decoding="async" alt="'+esc(t)+' '+year+'" src="'+esc(car)+'">':year===2026&&r.series==='F1'&&i>0?'<div class="livery" style="--x:'+(i%2?83.76:17.82)+'%;--y:'+((47+157.8*Math.floor(i/2))/880*100)+'%"></div>' :'')+group.map(e=>'<a class="row spread" href="#driver/'+e.id+'">'+esc(driver(e.driver_id).name)+' ↗</a>').join('')+'</section>'
+ return '<section class="panel club" style="--team:'+color(r)+'"><div class="panelhead"><h2>'+esc(t)+'</h2>'+badge(r.series)+'</div>'+(car?'<img class="racecar" referrerpolicy="no-referrer" loading="'+(r.series==='F1'?'eager':'lazy')+'" decoding="async" alt="'+esc(t)+' '+year+'" src="'+esc(car)+'">':year===2026&&r.series==='F1'&&i>0?'<div class="livery" style="--x:'+(i%2?83.76:17.82)+'%;--y:'+((47+157.8*Math.floor(i/2))/880*100)+'%"></div>' :'')+teamLineup(group).map(e=>'<a class="row spread" href="#driver/'+e.id+'">'+esc(driver(e.driver_id).name)+' ↗</a>').join('')+'</section>'
  }).join('')+'</div>'
 }
 const field=(name,label,v='',attr='minlength="2" maxlength="80"')=>'<label>'+label+'<input required name="'+name+'" value="'+esc(v)+'" '+attr+'></label>'
