@@ -17,3 +17,5 @@
 คลังนี้ใช้ demo/seed.example.json สำหรับทดสอบ ข้อมูลจริงและภาพประกอบบางส่วนของเว็บเผยแพร่แยกจากคลัง ฐานข้อมูลจริงใช้ D1 binding ชื่อ DB ห้ามนำข้อมูลตัวอย่างไปทับเว็บจริง
 
 ข้อมูล circuits.json มาจาก https://www.formula1.com/en/results/2026/races (Race Result, Fastest Laps, Qualifying) จับคู่เวลารอบเร็วที่สุดด้วยหมายเลขรถภายในสนามเดียวกัน ช่องว่างหมายถึงไม่มีเวลาที่บันทึกไว้
+
+Track layouts © 2026 [julesr0y/f1-circuits-svg](https://github.com/julesr0y/f1-circuits-svg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Coordinates rounded and strokes restyled. Car imagery and race headers from Formula 1 (https://www.formula1.com/en/racing/2026).

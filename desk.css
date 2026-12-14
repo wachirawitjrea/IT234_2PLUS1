@@ -207,3 +207,18 @@ select,input{max-width:100%}.editor{flex-wrap:wrap}.driver .pad h2{overflow-wrap
 .timing tr:hover,.timing thead{background:#ffffff07}
 .timing tbody tr:first-child,.timing td:first-child{color:var(--lime);font-weight:bold}
 @media(max-width:700px){.timing td,.timing th{padding:12px 8px;font-size:13px}.timing :is(td,th):nth-child(3){position:sticky;left:0;background:#161a20}}
+.round .portrait{height:162px;padding:10px 13px;background:#122232;display:block;border-bottom:3px solid var(--team)}
+.round .venue{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.5) saturate(.85);z-index:-1}
+.round .spread{position:relative;z-index:1;color:white;text-shadow:0 1px 4px black;letter-spacing:1px}
+.round .country{font-size:21px}
+.round svg{position:absolute;top:24px;left:10%;width:80%;height:126px;filter:drop-shadow(0 2px 3px #000)}
+.round .trackname{font-size:13px;line-height:1.4;min-height:2.8em;color:#cad4de}
+.round .winner{font-size:12px;color:color-mix(in srgb,var(--team) 65%,white);border-top:1px solid #ffffff1c;margin-top:10px;padding-top:9px;font-weight:650}
+.board-line,.timing tbody tr{box-shadow:inset 3px 0 var(--team);background-image:linear-gradient(90deg,color-mix(in srgb,var(--team) 9%,transparent),transparent 65%)}
+.board-team span,.timing tbody td:nth-child(4),.club .panelhead h2{color:color-mix(in srgb,var(--team) 70%,white)}
+.timing tbody tr:first-child,.timing tbody td:first-child{color:inherit}
+.timing tbody tr:nth-child(1) td:first-child,.board-rank[data-place="1"] b{color:#ffdb72}
+.timing tbody tr:nth-child(2) td:first-child,.board-rank[data-place="2"] b{color:#d5e2ef}
+.timing tbody tr:nth-child(3) td:first-child,.board-rank[data-place="3"] b{color:#efab7e}
+.timing td.quick{color:#dea8ff;font-weight:bold}
+.quick small{font-size:11px;background:#57277b;padding:2px 5px;border-radius:6px;color:white}

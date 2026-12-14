@@ -19,7 +19,17 @@ const badge=s=>'<span class="badge '+s+'">'+s+'</span>'
 const option=(v,t,s)=>'<option value="'+esc(v)+'" '+(v==s?'selected':'')+'>'+esc(t)+'</option>'
 const select=(k,a,v)=>'<select name="'+k+'" required>'+a.map(x=>option(x.id??x,x.name??x,v)).join('')+'</select>'
 const levels=['F1','F2','F3']
-const color=r=>base.colors[club(r.team_id).name]||'#c0fa49'
+const teamColor=name=>({'Kick Sauber':'#53ec51','Audi':'#ff7955','Aston Martin':'#00a283','Mercedes':'#63f5d3'}[name]||base.colors[name]||'#c0fa49')
+const color=r=>teamColor(club(r.team_id).name)
+const cdn='https://media.formula1.com/image/upload/'
+function f1car(r){
+ const y=r.season,slug=club(r.team_id).name.toLowerCase().replace(/[^a-z0-9]/g,'')
+ return cdn+'c_lfill,h_416/q_auto/'+(y===2026?'d_common:f1:2026:fallback:car:2026fallbackcarright.webp/':'')+'v1740000001/common/f1/'+y+'/'+slug+'/'+y+slug+'carright.webp'
+}
+function backdrop(i){
+ const place='Australia China Japan Miami Canada Monaco Spain Austria Great_Britain Belgium Hungary Netherlands Italy Madrid Azerbaijan Malaysia Singapore USA Mexico Brazil Las_Vegas Qatar Abu_Dhabi'.split(' ')[i]
+ return cdn+'c_lfill,w_600/q_auto/v1740000001/'+(i===13?'fom-website/2023/Spain/IFEMA_MADRID_PRENSA_005':(i===15?'':'content/dam/')+'fom-website/2018-redesign-assets/Racehub%20header%20images%2016x9/'+place.replace('_','%20'))+'.webp'
+}
 const portraits=new Map()
 for(const [key,url] of Object.entries(base.photos||{})){
  const parts=key.split('-')
@@ -27,6 +37,7 @@ for(const [key,url] of Object.entries(base.photos||{})){
 }
 function photo(r,car=false){
  const key=r.series.toLowerCase()+'-'+r.team_id
+ if(car&&r.series==='F1'&&[2025,2026].includes(r.season))return f1car(r)
  if(car)return base.cars?.[r.season+'-'+key]||(r.season===2026&&base.photos[key])
  return base.photos[key+'-'+r.driver_id]||portraits.get(r.driver_id)||base.faces?.[r.driver_id]
 }
@@ -59,15 +70,20 @@ async function circuits(id){
  const event=calendar[Number(id)-1]
  if(!event){
   main.innerHTML='<div class="heading"><h1>Circuits</h1><span class="sub">F1 · 2026 · '+calendar.length+' สนาม</span></div><div class="cards">'+calendar.map((e,i)=>
-   '<a class="panel driver round" style="--team:var(--lime)" href="#circuits/'+(i+1)+'"><div class="portrait"><div class="spread">'+badge('F1')+' ROUND '+String(i+1).padStart(2,'0')+'</div><strong>'+flag(e.flag)+'</strong></div><div class="pad"><small>'+esc(e.date)+'</small><h2>'+esc(e.name)+'</h2><div class="spread"><span class="teamcol">'+esc(e.track)+'</span> ↗</div></div></a>'
-  ).join('')+'</div>'
+   '<a class="panel driver round" style="--team:'+teamColor(e.race[0][3])+'" href="#circuits/'+(i+1)+'"><div class="portrait"><img class="venue" referrerpolicy="no-referrer" alt="" src="'+backdrop(i)+'"><div class="spread"><span>ROUND '+String(i+1).padStart(2,'0')+'</span><span class="country">'+flag(e.flag)+'</span></div><svg viewBox="-15 -15 530 530" aria-hidden="true"><path d="'+esc(e.layout)+'" fill="none" stroke="white" stroke-width="15" stroke-linejoin="round"/></svg></div><div class="pad"><small>'+esc(e.date)+'</small><h2>'+esc(e.name)+'</h2><div class="trackname">'+esc(e.track)+'</div><div class="winner">P1 · '+esc(e.race[0][2])+' · '+esc(e.race[0][3])+'</div></div></a>'
+  ).join('')+'</div><p class="note">Track layouts © 2026 julesr0y/f1-circuits-svg · CC BY 4.0 · simplified outlines · Photos &amp; artwork © Formula 1</p>'
   return
  }
  const q=location.hash.endsWith('/qualifying')
  const columns=['อันดับ','เบอร์','นักแข่ง','ทีม',...(q?['Q1','Q2','Q3','รอบ']:['รอบ','เวลา / ห่างจากผู้นำ','คะแนน','รอบเร็วที่สุด'])]
+ const rows=q?event.q:event.race
+ const best=[4,5,6,7].map(j=>rows.map(row=>row[j]).filter(v=>/^\d+:\d{2}\.\d+$/.test(v)).sort()[0])
  const url='#circuits/'+Number(id)
  main.innerHTML='<a href="#circuits" class="back">← Circuits</a><div class="heading"><div><h1>'+flag(event.flag)+' '+esc(event.name)+'</h1><p class="sub">'+esc(event.track)+' · '+esc(event.date)+'</p></div><div class="segments sessions"><a aria-current="'+!q+'" href="'+url+'">Race Result</a><a aria-current="'+q+'" href="'+url+'/qualifying">Qualifying</a></div></div><div class="panel timing" tabindex="0"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+
- (q?event.q:event.race).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v||'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+ rows.map(row=>'<tr style="--team:'+teamColor(row[3])+'">'+row.map((v,j)=>{
+  const fast=v&&(q?j>=4&&j<=6:j===7)&&v===best[j-4]
+  return '<td'+(fast?' class="quick"':'')+'>'+esc(v||'—')+(fast?' <small>เร็วสุด</small>':'')+'</td>'
+ }).join('')+'</tr>').join('')+'</tbody></table></div>'
 }
 
 const result=r=>data.season_results.find(x=>x.career_entry_id===r.id)
@@ -80,7 +96,7 @@ function teams(rows){
  const tiles=['','McLaren','Ferrari','Mercedes','Red Bull Racing','Williams','Racing Bulls','Aston Martin','Haas F1 Team','Audi','Alpine','Cadillac']
  return '<div class="grid">'+Object.values(rows.reduce((groups,r)=>{const key=r.series+'-'+club(r.team_id).name;(groups[key]??=[]).push(r);return groups},{})).map(group=>{
  let r=group[0],t=club(r.team_id).name,i=tiles.indexOf(t),car=photo(r,true)
- return '<section class="panel club" style="--team:'+color(r)+'"><div class="panelhead"><h2>'+esc(t)+'</h2>'+badge(r.series)+'</div>'+(car?'<img class="racecar" loading="lazy" decoding="async" alt="'+esc(t)+' '+year+'" src="'+esc(car)+'">':year===2026&&r.series==='F1'&&i>0?'<div class="livery" style="--x:'+(i%2?83.76:17.82)+'%;--y:'+((47+157.8*Math.floor(i/2))/880*100)+'%"></div>' :'')+group.map(e=>'<a class="row spread" href="#driver/'+e.id+'">'+esc(driver(e.driver_id).name)+' ↗</a>').join('')+'</section>'
+ return '<section class="panel club" style="--team:'+color(r)+'"><div class="panelhead"><h2>'+esc(t)+'</h2>'+badge(r.series)+'</div>'+(car?'<img class="racecar" referrerpolicy="no-referrer" loading="'+(r.series==='F1'?'eager':'lazy')+'" decoding="async" alt="'+esc(t)+' '+year+'" src="'+esc(car)+'">':year===2026&&r.series==='F1'&&i>0?'<div class="livery" style="--x:'+(i%2?83.76:17.82)+'%;--y:'+((47+157.8*Math.floor(i/2))/880*100)+'%"></div>' :'')+group.map(e=>'<a class="row spread" href="#driver/'+e.id+'">'+esc(driver(e.driver_id).name)+' ↗</a>').join('')+'</section>'
  }).join('')+'</div>'
 }
 const field=(name,label,v='',attr='minlength="2" maxlength="80"')=>'<label>'+label+'<input required name="'+name+'" value="'+esc(v)+'" '+attr+'></label>'
