@@ -91,7 +91,26 @@ function settings(rows){
  const entry='<label>ทีม'+select('team_id',data.teams,r?.team_id)+'</label><label>ระดับ'+select('series',levels,r?.series||series)+'</label>'+field('season','ฤดูกาล',r?.season||year,'type="number" min="1950" max="2100"')+field('position','อันดับ',stat?.position??'','type="number" min="1" max="200"').replace('required','')+field('points','คะแนน',stat?.points??'','type="number" min="-1000" max="10000" step="0.01"').replace('required','')
  return '<p class="note" role="status">เมื่อกดบันทึก ผู้ชมทุกคนจะเห็นข้อมูลใหม่ · เว้นอันดับและคะแนนว่างหากยังไม่มีผล</p><div class="spread"><button class="primary" id="future" >ฤดูกาลถัดไป →</button><a href="/cdn-cgi/access/logout">ออกจากระบบ</a></div><section class="panel pad gap newseason"><h2>'+(r?'แก้ไขนักแข่ง · ชื่อเปลี่ยนทุกปี':'เพิ่มนักแข่งใหม่')+'</h2><form id="person" class="editor">'+field('name','ชื่อ',d?.name)+field('nationality','ประเทศ',d?.nationality,'pattern="[A-Za-z]{3}" placeholder="THA"')+entry+save+(r?'<button id="cancel" class="primary">ยกเลิก</button>':'<details><summary>เพิ่มนักแข่งเดิมเข้าฤดูกาล</summary><form id="existing" class="editor">'+select('driver_id',data.drivers)+entry+save+'</details><details><summary>เพิ่มทีม</summary><form id="team" class="editor">'+field('name','ชื่อทีม')+save+'</details>')+'</section><section class="panel pad gap">'+rows.map(r=>row(r,true)).join('')+'</section>'
 }
+let loadingStats=false,statsError=false
+const driverKey=name=>name.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase()
 function dashboard(rows){
+ const totals=new Map()
+ if(year===2026&&rows.some(r=>r.series==='F1')){
+  if(!calendar&&!loadingStats&&!statsError){
+   loadingStats=true
+   get('/circuits.json').then(events=>{calendar=events}).catch(()=>{statsError=true}).finally(()=>{
+    loadingStats=false
+    if(location.hash==='#dashboard')render()
+   })
+  }
+  for(const event of calendar||[])for(const [place,,name] of event.race){
+   const key=driverKey(name),stat=totals.get(key)||{wins:0,podiums:0}
+   if(+place===1)stat.wins++
+   if(+place>=1&&+place<=3)stat.podiums++
+   totals.set(key,stat)
+  }
+ }
+
  const summary='<p class="board-count">'+new Set(rows.map(r=>r.driver_id)).size+' นักแข่ง <span>·</span> '+new Set(rows.map(r=>club(r.team_id).name)).size+' ทีม</p>'
  if(!rows.length)return '<p class="panel pad">ยังไม่มีรายชื่อในฤดูกาลนี้</p>'
  return summary+levels.map(level=>{
@@ -99,7 +118,9 @@ function dashboard(rows){
   if(!group.length)return ''
   return '<section class="panel standings"><div class="board-top">'+badge(level)+'<h2>อันดับนักแข่ง</h2><small>'+year+'</small></div><div class="board-labels" aria-hidden="true"><span>อันดับ</span><span>นักแข่ง</span><span>ทีม</span><span>คะแนน</span><span></span></div>'+group.map(r=>{
     const s=result(r),rank=s?.position??'–',points=s?.points??'–'
-    return '<a class="board-line" href="#driver/'+r.id+'" style="--team:'+color(r)+'"><span class="board-rank" data-place="'+rank+'"><small>อันดับ</small><b>'+rank+'</b></span><strong>'+esc(driver(r.driver_id).name)+'</strong><span class="board-team"><small>ทีม</small><span>'+esc(club(r.team_id).name)+'</span></span><span class="board-score"><small>คะแนน</small><b>'+points+'</b></span>'+thumb(r)+'</a>'
+    const stat=(level==='F1'?totals.get(driverKey(driver(r.driver_id).name)):null)||s
+    const tally='<small style="display:block;margin-top:4px;font-variant-numeric:tabular-nums">ชนะ '+esc(stat?.wins??'–')+' · โพเดียม '+esc(stat?.podiums??'–')+'</small>'
+    return '<a class="board-line" href="#driver/'+r.id+'" style="--team:'+color(r)+'"><span class="board-rank" data-place="'+rank+'"><small>อันดับ</small><b>'+rank+'</b></span><strong>'+esc(driver(r.driver_id).name)+tally+'</strong><span class="board-team"><small>ทีม</small><span>'+esc(club(r.team_id).name)+'</span></span><span class="board-score"><small>คะแนน</small><b>'+points+'</b></span>'+thumb(r)+'</a>'
   }).join('')+'</section>'
  }).join('')
 }
