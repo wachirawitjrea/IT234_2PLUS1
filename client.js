@@ -92,9 +92,20 @@ function settings(rows){
  return '<p class="note" role="status">เมื่อกดบันทึก ผู้ชมทุกคนจะเห็นข้อมูลใหม่ · เว้นอันดับและคะแนนว่างหากยังไม่มีผล</p><div class="spread"><button class="primary" id="future" >ฤดูกาลถัดไป →</button><a href="/cdn-cgi/access/logout">ออกจากระบบ</a></div><section class="panel pad gap newseason"><h2>'+(r?'แก้ไขนักแข่ง · ชื่อเปลี่ยนทุกปี':'เพิ่มนักแข่งใหม่')+'</h2><form id="person" class="editor">'+field('name','ชื่อ',d?.name)+field('nationality','ประเทศ',d?.nationality,'pattern="[A-Za-z]{3}" placeholder="THA"')+entry+save+(r?'<button id="cancel" class="primary">ยกเลิก</button>':'<details><summary>เพิ่มนักแข่งเดิมเข้าฤดูกาล</summary><form id="existing" class="editor">'+select('driver_id',data.drivers)+entry+save+'</details><details><summary>เพิ่มทีม</summary><form id="team" class="editor">'+field('name','ชื่อทีม')+save+'</details>')+'</section><section class="panel pad gap">'+rows.map(r=>row(r,true)).join('')+'</section>'
 }
 let loadingStats=false,statsError=false
-const driverKey=name=>name.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase()
+const driverKey=name=>name.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase().replace(/^andrea kimi /,'kimi ')
 function dashboard(rows){
  const totals=new Map()
+ // Grand Prix results only, excluding sprints. 2025 season, 24 races.
+ if(year===2025){
+  for(const [name,wins,podiums] of [
+   ['Lando Norris',7,18],['Max Verstappen',8,15],['Oscar Piastri',7,16],
+   ['George Russell',2,9],['Charles Leclerc',0,7],['Kimi Antonelli',0,3],
+   ['Carlos Sainz',0,2],['Nico Hulkenberg',0,1],['Isack Hadjar',0,1],
+   ...['Lewis Hamilton','Alexander Albon','Fernando Alonso','Oliver Bearman',
+    'Liam Lawson','Esteban Ocon','Lance Stroll','Yuki Tsunoda','Pierre Gasly',
+    'Gabriel Bortoleto','Franco Colapinto','Jack Doohan'].map(n=>[n,0,0])
+  ])totals.set(driverKey(name),{wins,podiums})
+ }
  if(year===2026&&rows.some(r=>r.series==='F1')){
   if(!calendar&&!loadingStats&&!statsError){
    loadingStats=true
@@ -119,7 +130,7 @@ function dashboard(rows){
   return '<section class="panel standings"><div class="board-top">'+badge(level)+'<h2>อันดับนักแข่ง</h2><small>'+year+'</small></div><div class="board-labels" aria-hidden="true"><span>อันดับ</span><span>นักแข่ง</span><span>ทีม</span><span>คะแนน</span><span></span></div>'+group.map(r=>{
     const s=result(r),rank=s?.position??'–',points=s?.points??'–'
     const stat=(level==='F1'?totals.get(driverKey(driver(r.driver_id).name)):null)||s
-    const tally='<small style="display:block;margin-top:4px;font-variant-numeric:tabular-nums">ชนะ '+esc(stat?.wins??'–')+' · โพเดียม '+esc(stat?.podiums??'–')+'</small>'
+    const tally=stat?.wins==null&&stat?.podiums==null?'':'<small style="display:block;margin-top:4px;font-variant-numeric:tabular-nums">ชนะ '+esc(stat?.wins??'–')+' · โพเดียม '+esc(stat?.podiums??'–')+'</small>'
     return '<a class="board-line" href="#driver/'+r.id+'" style="--team:'+color(r)+'"><span class="board-rank" data-place="'+rank+'"><small>อันดับ</small><b>'+rank+'</b></span><strong>'+esc(driver(r.driver_id).name)+tally+'</strong><span class="board-team"><small>ทีม</small><span>'+esc(club(r.team_id).name)+'</span></span><span class="board-score"><small>คะแนน</small><b>'+points+'</b></span>'+thumb(r)+'</a>'
   }).join('')+'</section>'
  }).join('')
