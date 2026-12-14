@@ -46,9 +46,30 @@ function card(r){
  let d=driver(r.driver_id)
  return '<a class="panel driver" style="--team:'+color(r)+'" href="#driver/'+r.id+'">'+portrait(r)+'<div class="pad"><small>'+esc(d.nationality)+'</small><h2>'+esc(d.name)+'</h2><div class="spread"><span class="teamcol">'+esc(club(r.team_id).name)+'</span> ↗</div></div></a>'
 }
-function deals(id){
- return '<div class="grid">'+base.deals.filter(c=>id?c.driver_id==id:series==='all'||c.series===series).map(c=>'<article class="panel pad"><h2>'+esc(driver(c.driver_id).name)+'</h2>'+esc(c.team)+' · '+c.series+'<p>'+esc(c.begin)+' → '+esc(c.finish)+'</p><p>เงินเดือนต่อปี '+(c.amount?c.amount.toLocaleString()+' '+esc(c.currency)+(c.pay_kind==='reported'?' (สื่อประเมิน) ':''):'ไม่เปิดเผย')+'</p>'+'</article>').join('')+'</div>'
+let calendar
+const flag=code=>String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))
+async function circuits(id){
+ main.innerHTML='<p role="status">กำลังโหลดผลการแข่งขัน…</p>'
+ const target=main.firstChild
+ try{calendar??=await get('/circuits.json')}catch{
+  if(target.isConnected)main.innerHTML='<button class="primary" id="retry">โหลดสนามอีกครั้ง</button>'
+  return
+ }
+ if(!target.isConnected)return
+ const event=calendar[Number(id)-1]
+ if(!event){
+  main.innerHTML='<div class="heading"><h1>Circuits</h1><span class="sub">F1 · 2026 · '+calendar.length+' สนาม</span></div><div class="cards">'+calendar.map((e,i)=>
+   '<a class="panel driver round" style="--team:var(--lime)" href="#circuits/'+(i+1)+'"><div class="portrait"><div class="spread">'+badge('F1')+' ROUND '+String(i+1).padStart(2,'0')+'</div><strong>'+flag(e.flag)+'</strong></div><div class="pad"><small>'+esc(e.date)+'</small><h2>'+esc(e.name)+'</h2><div class="spread"><span class="teamcol">'+esc(e.track)+'</span> ↗</div></div></a>'
+  ).join('')+'</div>'
+  return
+ }
+ const q=location.hash.endsWith('/qualifying')
+ const columns=['อันดับ','เบอร์','นักแข่ง','ทีม',...(q?['Q1','Q2','Q3','รอบ']:['รอบ','เวลา / ห่างจากผู้นำ','คะแนน','รอบเร็วที่สุด'])]
+ const url='#circuits/'+Number(id)
+ main.innerHTML='<a href="#circuits" class="back">← Circuits</a><div class="heading"><div><h1>'+flag(event.flag)+' '+esc(event.name)+'</h1><p class="sub">'+esc(event.track)+' · '+esc(event.date)+'</p></div><div class="segments sessions"><a aria-current="'+!q+'" href="'+url+'">Race Result</a><a aria-current="'+q+'" href="'+url+'/qualifying">Qualifying</a></div></div><div class="panel timing" tabindex="0"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+
+ (q?event.q:event.race).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v||'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 }
+
 const result=r=>data.season_results.find(x=>x.career_entry_id===r.id)
 function row(r,admin=false){
  let s=result(r)
@@ -85,18 +106,20 @@ function dashboard(rows){
 
 function render(){
  let [page,id]=(location.hash.slice(1)||(admin?'settings':'drivers')).split('/')
+ if(page==='contracts'){location.replace('#circuits');return}
  if(page==='settings'&&!admin)page='drivers'
- const titles={drivers:'Drivers',teams:'Teams',dashboard:'Dashboard',contracts:'Contracts',settings:'ตั้งค่า'}
+ const titles={drivers:'Drivers',teams:'Teams',dashboard:'Dashboard',circuits:'Circuits',settings:'ตั้งค่า'}
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(page==='driver'?'drivers':page)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
+ if(page==='circuits'){circuits(id);return}
  let rows=data.career_entries.filter(r=>r.season===year&&(series==='all'||r.series===series)).sort((a,b)=>a.series.localeCompare(b.series)||(result(a)?.position??999)-(result(b)?.position??999)||driver(a.driver_id).name.localeCompare(driver(b.driver_id).name))
  const years=[...new Set([year,...data.career_entries.map(x=>x.season)])].sort((a,b)=>b-a)
- let h='<div class="heading"><div><h1>'+esc(titles[page]||'Drivers')+'</h1><span class="sub">'+(page==='contracts'?'ข้อมูลสัญญา ณ 16 ต.ค. 2026':'ฤดูกาล '+year)+'</span></div><div class="filters">'+(page==='contracts'?'':'<label class="year">'+select('year',years,year)+'</label>')+'<div class="segments">'+['all',...levels].map(s=>'<button class="'+s+(series===s?' chosen':'')+'" data-level="'+s+'">'+(s==='all'?'ทั้งหมด':s)+'</button>').join('')+'</div></div></div>'
+ let h='<div class="heading"><div><h1>'+esc(titles[page]||'Drivers')+'</h1><span class="sub">'+('ฤดูกาล '+year)+'</span></div><div class="filters">'+('<label class="year">'+select('year',years,year)+'</label>')+'<div class="segments">'+['all',...levels].map(s=>'<button class="'+s+(series===s?' chosen':'')+'" data-level="'+s+'">'+(s==='all'?'ทั้งหมด':s)+'</button>').join('')+'</div></div></div>'
  let r=find(data.career_entries,id)
  if(page==='driver'&&r){
  let d=driver(r.driver_id)
- h='<a href="#drivers" class="back">← Drivers</a><div class="profile"><section class="panel person" style="--team:'+color(r)+'">'+portrait(r)+'<div class="pad"><h1>'+esc(d.name)+'</h1>'+esc(d.nationality)+' · '+esc(club(r.team_id).name)+(d.id===23&&base.crops?.[23]==='composite'?'<small>ภาพตัดต่อ</small>':'')+'</div></section><div class="details"><section class="panel pad"><h2>ประวัติทีมและผลการแข่งขัน</h2>'+data.career_entries.filter(e=>e.driver_id===d.id).sort((a,b)=>b.season-a.season).map(e=>row(e)).join('')+'</section><h2>สัญญา</h2>'+(base.deals.some(c=>c.driver_id===d.id)?deals(d.id):'ไม่มีข้อมูลยืนยัน')+'</div></div>'
+ h='<a href="#drivers" class="back">← Drivers</a><div class="profile"><section class="panel person" style="--team:'+color(r)+'">'+portrait(r)+'<div class="pad"><h1>'+esc(d.name)+'</h1>'+esc(d.nationality)+' · '+esc(club(r.team_id).name)+(d.id===23&&base.crops?.[23]==='composite'?'<small>ภาพตัดต่อ</small>':'')+'</div></section><div class="details"><section class="panel pad"><h2>ประวัติทีมและผลการแข่งขัน</h2>'+data.career_entries.filter(e=>e.driver_id===d.id).sort((a,b)=>b.season-a.season).map(e=>row(e)).join('')+'</section></div></div>'
  }else if(page==='settings')h+=settings(rows)
- else if(page==='contracts')h+=deals()
+
  else if(page==='teams')h+=teams(rows)
  else if(page==='dashboard')h+=dashboard(rows)
  else{
@@ -122,6 +145,7 @@ async function commit(copy,r){
 }
 main.onclick=async e=>{
  const b=e.target
+ if(b.id==='retry'){render();return}
  if(b.dataset.level){series=b.dataset.level;team='';edit=0}
  else if(b.id==='clear'){e.preventDefault();team=query='';series='all'}
  else if(b.id==='future'){year=Math.min(2100,year+1);edit=0}

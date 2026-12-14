@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import {gzipSync} from 'node:zlib'
 const assets={}
 if(fs.existsSync('ryo.webp'))assets['/ryo.webp']=['image/webp',fs.readFileSync('ryo.webp').toString('base64')]
-for(const [file,type] of Object.entries({'index.html':'text/html; charset=utf-8','desk.css':'text/css','client.js':'text/javascript','mark.svg':'image/svg+xml','helmet.svg':'image/svg+xml','liveries.png':'image/png','seed.json':'application/json'})){
+for(const [file,type] of Object.entries({'index.html':'text/html; charset=utf-8','desk.css':'text/css','client.js':'text/javascript','mark.svg':'image/svg+xml','helmet.svg':'image/svg+xml','liveries.png':'image/png','circuits.json':'application/json','seed.json':'application/json'})){
  const bytes=fs.readFileSync(file==='seed.json' && !fs.existsSync(file)?'demo/seed.example.json':file)
  assets['/'+file]=[type,file.endsWith('png')?bytes.toString('base64'):gzipSync(bytes).toString('base64')]
 }

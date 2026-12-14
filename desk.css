@@ -192,3 +192,18 @@ select,input{max-width:100%}.editor{flex-wrap:wrap}.driver .pad h2{overflow-wrap
 .portrait .face.composite{height:125%;top:2%}.headshot .face.composite{height:247%;top:0}
 #tools:empty{display:none}.bar nav{margin-left:auto}.person small{color:var(--soft)}
 @media(max-width:760px){.bar nav{max-width:100%}}
+
+.round .portrait{height:128px;display:grid;grid-template-rows:auto 1fr}
+.round strong{font:54px/1.15 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;place-self:center}
+.round .teamcol{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.round h2{overflow-wrap:anywhere}
+.sessions a{padding:9px 13px;border-radius:12px;font-weight:700;font-size:14px}
+.sessions [aria-current=true]{background:var(--lime);color:#132000}
+.timing{overflow:auto;max-width:100%}
+.timing table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+.timing td,.timing th{text-align:right;padding:15px 12px;border-bottom:1px solid #ffffff18}
+.timing :is(td,th):is(:nth-child(3),:nth-child(4)){text-align:left}
+.timing th{color:var(--soft);font-size:13px}
+.timing tr:hover,.timing thead{background:#ffffff07}
+.timing tbody tr:first-child,.timing td:first-child{color:var(--lime);font-weight:bold}
+@media(max-width:700px){.timing td,.timing th{padding:12px 8px;font-size:13px}.timing :is(td,th):nth-child(3){position:sticky;left:0;background:#161a20}}
