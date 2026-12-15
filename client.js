@@ -38,7 +38,7 @@ for(const [key,url] of Object.entries(base.photos||{})){
 function photo(r,car=false){
  const key=r.series.toLowerCase()+'-'+r.team_id
  if(car&&r.series==='F1'&&[2025,2026].includes(r.season))return f1car(r)
- if(car)return base.cars?.[r.season+'-'+key]||(r.season===2026&&base.photos[key])
+ if(car)return base.cars?.[r.season+'-'+key]||base.cars?.['2026-'+key]||base.photos[key]
  return base.photos[key+'-'+r.driver_id]||portraits.get(r.driver_id)||base.faces?.[r.driver_id]
 }
 function face(r,url){
@@ -57,29 +57,78 @@ function card(r){
  let d=driver(r.driver_id)
  return '<a class="panel driver" style="--team:'+color(r)+'" href="#driver/'+r.id+'">'+portrait(r)+'<div class="pad"><small>'+esc(d.nationality)+'</small><h2>'+esc(d.name)+'</h2><div class="spread"><span class="teamcol">'+esc(club(r.team_id).name)+'</span> ↗</div></div></a>'
 }
-let calendar
+const savedKey='gridbook.favorites.v1'
+let stars=new Set(),onlyStars=false
+try{stars=new Set(JSON.parse(localStorage.getItem(savedKey)||'[]'))}catch{}
+function star(id){
+ return '<button data-star="'+id+'" aria-pressed="'+stars.has(id)+'">'+(stars.has(id)?'★ คนโปรด':'☆ เพิ่มคนโปรด')+'</button>'
+}
+function compare(r){
+ const others=data.career_entries.filter(x=>x.series===r.series&&x.season===r.season&&x.driver_id!==r.driver_id)
+ others.sort((a,b)=>(b.team_id===r.team_id)-(a.team_id===r.team_id))
+ if(!others.length)return ''
+ return '<section class="panel pad"><h2>เปรียบเทียบ · '+r.series+' '+r.season+'</h2><select aria-label="เลือกคู่เปรียบเทียบ" id="rival">'+others.map(x=>option(x.id,(x.team_id===r.team_id?'เพื่อนร่วมทีม · ':'')+driver(x.driver_id).name+' / '+club(x.team_id).name,others[0].id)).join('')+'</select><div id="versus">'+duel(r,others[0])+'</div></section>'
+}
+function duel(a,b){
+ const max=Math.max(1,...[a,b].map(x=>result(x)?.points||0))
+ return '<p>'+(a.team_id===b.team_id?'Teammate Battle':'Driver Comparison')+'</p>'+[a,b].map(x=>'<div class="versusRow" style="--team:'+color(x)+'">'+thumb(x)+'<div>'+esc(driver(x.driver_id).name)+' · P'+(result(x)?.position??'—')+' · '+(result(x)?.points??'—')+' คะแนน<div style="height:4px;background:var(--team);width:'+Math.max(0,(result(x)?.points||0)*100/max)+'%"></div></div></div>').join('')
+}
+function replay(events,route){
+ const box=main.querySelector('#replay')
+ let i=0,timer
+ const frame=()=>{
+  if(!box.isConnected){clearInterval(timer);return}
+  const e=events[i]
+  box.innerHTML='<div class="spread"><a href="'+route+(i+1)+'">R'+(i+1)+' · '+esc(e.name)+' ↗</a><button id="play">'+(timer?'หยุด':'▶ Season Replay')+'</button></div><input type="range" aria-label="รอบแข่งขัน" min="1" max="'+events.length+'" value="'+(i+1)+'"><div class="pod">'+[1,0,2].map(p=>'<div style="--rank:'+p+';--team:'+teamColor(e.race[p][3])+'">P'+(p+1)+'<br>'+esc(e.race[p][2])+'</div>').join('')+'</div>'
+  box.querySelector('input').oninput=ev=>{i=+ev.target.value-1;clearInterval(timer);timer=null;frame();box.querySelector('input').focus()}
+  box.querySelector('button').onclick=()=>{if(timer){clearInterval(timer);timer=null}else{if(i===events.length-1)i=0;timer=setInterval(()=>{i++;if(i===events.length-1){clearInterval(timer);timer=null}frame()},2800)}frame()}
+ }
+ frame()
+}
+main.addEventListener('click',ev=>{
+ const b=ev.target
+ if(b.dataset.star){
+  const id=+b.dataset.star
+  if(stars.has(id))stars.delete(id);else stars.add(id)
+  try{const storage=window.localStorage;storage.setItem(savedKey,JSON.stringify([...stars]))}catch{}
+  render()
+ }
+ if(b.id==='fav'){onlyStars=!onlyStars;render()}
+ if(b.matches('.racecar')){
+  const modal=document.createElement('dialog')
+  modal.innerHTML='<button>ปิด ×</button><h2>'+esc(b.alt)+'</h2><img alt="" src="'+esc(b.src)+'">'
+  document.body.append(modal);modal.onclose=()=>modal.remove();modal.onclick=()=>modal.close();modal.showModal()
+ }
+})
+
+let calendar,archive
 const flag=code=>String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))
 async function circuits(id){
  main.innerHTML='<p role="status">กำลังโหลดผลการแข่งขัน…</p>'
  const target=main.firstChild
- try{calendar??=await get('/circuits.json')}catch{
+ const old=id==='2025'||(!id&&year===2025)
+ const route=old?'#circuits/2025/':'#circuits/2026/'
+ if(['2025','2026'].includes(id)){year=+id;id=location.hash.split('/')[2]}
+ try{if(old)archive??=await get('/season25.json');else calendar??=await get('/circuits.json')}catch{
   if(target.isConnected)main.innerHTML='<button class="primary" id="retry">โหลดสนามอีกครั้ง</button>'
   return
  }
  if(!target.isConnected)return
- const event=calendar[Number(id)-1]
+ const events=old?archive:calendar
+ const event=events[Number(id)-1]
  if(!event){
-  main.innerHTML='<div class="heading"><h1>Circuits</h1><span class="sub">F1 · 2026 · '+calendar.length+' สนาม</span></div><div class="cards">'+calendar.map((e,i)=>
-   '<a class="panel driver round" style="--team:'+teamColor(e.race[0][3])+'" href="#circuits/'+(i+1)+'"><div class="portrait"><img class="venue" referrerpolicy="no-referrer" alt="" src="'+backdrop(i)+'"><div class="spread"><span>ROUND '+String(i+1).padStart(2,'0')+'</span><span class="country">'+flag(e.flag)+'</span></div><svg viewBox="-15 -15 530 530" aria-hidden="true"><path d="'+esc(e.layout)+'" fill="none" stroke="white" stroke-width="15" stroke-linejoin="round"/></svg></div><div class="pad"><small>'+esc(e.date)+'</small><h2>'+esc(e.name)+'</h2><div class="trackname">'+esc(e.track)+'</div><div class="winner">P1 · '+esc(e.race[0][2])+' · '+esc(e.race[0][3])+'</div></div></a>'
+  main.innerHTML='<div class="heading"><h1>Circuits</h1><span class="sub">F1 · '+(old?2025:2026)+' · '+events.length+' สนาม</span><div class="segments"><a aria-current="'+old+'" href="#circuits/2025">2025</a><a aria-current="'+!old+'" href="#circuits/2026">2026</a></div></div><section class="panel pad" id="replay"></section><div class="cards">'+events.map((e,i)=>
+   '<a class="panel driver round" style="--team:'+teamColor(e.race[0][3])+'" href="'+route+(i+1)+'"><div class="portrait"><img class="venue" referrerpolicy="no-referrer" alt="" src="'+((e.bg??i)<0?'/mark.svg':backdrop(e.bg??i))+'"><div class="spread"><span>ROUND '+String(i+1).padStart(2,'0')+'</span><span class="country">'+flag(e.flag)+'</span></div><svg viewBox="-15 -15 530 530" aria-hidden="true"><path d="'+esc(e.layout)+'" fill="none" stroke="white" stroke-width="15" stroke-linejoin="round"/></svg></div><div class="pad"><small>'+esc(e.date)+'</small><h2>'+esc(e.name)+'</h2><div class="trackname">'+esc(e.track)+'</div><div class="winner">P1 · '+esc(e.race[0][2])+' · '+esc(e.race[0][3])+'</div></div></a>'
   ).join('')+'</div><p class="note">Track layouts © 2026 julesr0y/f1-circuits-svg · CC BY 4.0 · simplified outlines · Photos &amp; artwork © Formula 1</p>'
+  replay(events,route)
   return
  }
  const q=location.hash.endsWith('/qualifying')
  const columns=['อันดับ','เบอร์','นักแข่ง','ทีม',...(q?['Q1','Q2','Q3','รอบ']:['รอบ','เวลา / ห่างจากผู้นำ','คะแนน','รอบเร็วที่สุด'])]
  const rows=q?event.q:event.race
  const best=[4,5,6,7].map(j=>rows.map(row=>row[j]).filter(v=>/^\d+:\d{2}\.\d+$/.test(v)).sort()[0])
- const url='#circuits/'+Number(id)
- main.innerHTML='<a href="#circuits" class="back">← Circuits</a><div class="heading"><div><h1>'+flag(event.flag)+' '+esc(event.name)+'</h1><p class="sub">'+esc(event.track)+' · '+esc(event.date)+'</p></div><div class="segments sessions"><a aria-current="'+!q+'" href="'+url+'">Race Result</a><a aria-current="'+q+'" href="'+url+'/qualifying">Qualifying</a></div></div><div class="panel timing" tabindex="0"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+
+ const url=route+Number(id)
+ main.innerHTML='<a href="'+route.slice(0,-1)+'" class="back">← Circuits</a><div class="heading"><div><h1>'+flag(event.flag)+' '+esc(event.name)+'</h1><p class="sub">'+esc(event.track)+' · '+esc(event.date)+'</p></div><div class="segments sessions"><a aria-current="'+!q+'" href="'+url+'">Race Result</a><a aria-current="'+q+'" href="'+url+'/qualifying">Qualifying</a></div></div><div class="panel timing" tabindex="0"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+
  rows.map(row=>'<tr style="--team:'+teamColor(row[3])+'">'+row.map((v,j)=>{
   const fast=v&&(q?j>=4&&j<=6:j===7)&&v===best[j-4]
   return '<td'+(fast?' class="quick"':'')+'>'+esc(v||'—')+(fast?' <small>เร็วสุด</small>':'')+'</td>'
@@ -115,7 +164,7 @@ function teams(rows){
  const tiles=['','McLaren','Ferrari','Mercedes','Red Bull Racing','Williams','Racing Bulls','Aston Martin','Haas F1 Team','Audi','Alpine','Cadillac']
  return '<div class="grid">'+Object.values(rows.reduce((groups,r)=>{const key=r.series+'-'+club(r.team_id).name;(groups[key]??=[]).push(r);return groups},{})).map(group=>{
  let r=group[0],t=club(r.team_id).name,i=tiles.indexOf(t),car=photo(r,true)
- return '<section class="panel club" style="--team:'+color(r)+'"><div class="panelhead"><h2>'+esc(t)+'</h2>'+badge(r.series)+'</div>'+(car?'<img class="racecar" referrerpolicy="no-referrer" loading="'+(r.series==='F1'?'eager':'lazy')+'" decoding="async" alt="'+esc(t)+' '+year+'" src="'+esc(car)+'">':year===2026&&r.series==='F1'&&i>0?'<div class="livery" style="--x:'+(i%2?83.76:17.82)+'%;--y:'+((47+157.8*Math.floor(i/2))/880*100)+'%"></div>' :'')+teamLineup(group).map(e=>'<a class="row spread" href="#driver/'+e.id+'">'+esc(driver(e.driver_id).name)+' ↗</a>').join('')+'</section>'
+ return '<section class="panel club" style="--team:'+color(r)+'"><div class="panelhead"><h2>'+esc(t)+'</h2>'+badge(r.series)+'</div>'+(car?'<img class="racecar" tabindex="0" role="button" referrerpolicy="no-referrer" loading="'+(r.series==='F1'?'eager':'lazy')+'" decoding="async" alt="'+esc(t)+' '+(base.cars?.[year+'-'+r.series.toLowerCase()+'-'+r.team_id]?year:2026)+'" src="'+esc(car)+'">'+(year===2025&&r.series!=='F1'?'<small>ภาพรถอ้างอิงปี 2026</small>':''):year===2026&&r.series==='F1'&&i>0?'<div class="livery" style="--x:'+(i%2?83.76:17.82)+'%;--y:'+((47+157.8*Math.floor(i/2))/880*100)+'%"></div>' :'')+teamLineup(group).map(e=>'<a class="row spread" href="#driver/'+e.id+'">'+esc(driver(e.driver_id).name)+' ↗</a>').join('')+'</section>'
  }).join('')+'</div>'
 }
 const field=(name,label,v='',attr='minlength="2" maxlength="80"')=>'<label>'+label+'<input required name="'+name+'" value="'+esc(v)+'" '+attr+'></label>'
@@ -184,7 +233,7 @@ function render(){
  let r=find(data.career_entries,id)
  if(page==='driver'&&r){
  let d=driver(r.driver_id)
- h='<a href="#drivers" class="back">← Drivers</a><div class="profile"><section class="panel person" style="--team:'+color(r)+'">'+portrait(r)+'<div class="pad"><h1>'+esc(d.name)+'</h1>'+esc(d.nationality)+' · '+esc(club(r.team_id).name)+(d.id===23&&base.crops?.[23]==='composite'?'<small>ภาพตัดต่อ</small>':'')+'</div></section><div class="details"><section class="panel pad"><h2>ประวัติทีมและผลการแข่งขัน</h2>'+data.career_entries.filter(e=>e.driver_id===d.id).sort((a,b)=>b.season-a.season).map(e=>row(e)).join('')+'</section></div></div>'
+ h='<a href="#drivers" class="back">← Drivers</a><div class="profile"><section class="panel person" style="--team:'+color(r)+'">'+portrait(r)+'<div class="pad"><h1>'+esc(d.name)+'</h1>'+esc(d.nationality)+' · '+esc(club(r.team_id).name)+(d.id===23&&base.crops?.[23]==='composite'?'<small>ภาพตัดต่อ</small>':'')+'</div></section><div class="details"><section class="panel pad">'+star(d.id)+'<h2>Driver Career · ประวัติทีมและผลการแข่งขัน</h2>'+data.career_entries.filter(e=>e.driver_id===d.id).sort((a,b)=>b.season-a.season).map(e=>'<a href="#driver/'+e.id+'">'+row(e)+'</a>').join('')+'</section>'+compare(r)+'</div></div>'
  }else if(page==='settings')h+=settings(rows)
 
  else if(page==='teams')h+=teams(rows)
@@ -192,15 +241,16 @@ function render(){
  else{
  const options=[...new Set(rows.map(r=>club(r.team_id).name))].sort((a,b)=>a.localeCompare(b))
  if(!options.includes(team))team=''
- const shown=rows.filter(r=>(!team||club(r.team_id).name===team)&&driver(r.driver_id).name.toLowerCase().includes(query.toLowerCase()))
- h+='<form class="search" id="search"><input type="search" name="q" placeholder="ค้นหาชื่อนักแข่ง" value="'+esc(query)+'"><select name="team">'+option('','ทุกทีม',team)+options.map(t=>option(t,t,team)).join('')+'</select><button class="primary">ค้นหา</button><a href="#drivers" id="clear">ล้างตัวกรอง</a></form><p class="meta">'+shown.length+' รายการ</p><div class="cards">'+shown.map(card).join('')+'</div>'
+ const shown=rows.filter(r=>(!onlyStars||stars.has(r.driver_id))&&(!team||club(r.team_id).name===team)&&driver(r.driver_id).name.toLowerCase().includes(query.toLowerCase()))
+ h+='<button id="fav" aria-pressed="'+onlyStars+'">'+(onlyStars?'แสดงทุกคน':'★ คนโปรด')+'</button><form class="search" id="search"><input type="search" name="q" placeholder="ค้นหาชื่อนักแข่ง" value="'+esc(query)+'"><select name="team">'+option('','ทุกทีม',team)+options.map(t=>option(t,t,team)).join('')+'</select><button class="primary">ค้นหา</button><a href="#drivers" id="clear">ล้างตัวกรอง</a></form><p class="meta">'+shown.length+' รายการ</p><div class="cards">'+shown.map(card).join('')+'</div>'
  }
  main.innerHTML=h+'<p class="note">ข้อมูลตั้งต้นปี 2025–2026 ครอบคลุมบางสนาม</p>'
  main.querySelectorAll('.face').forEach(img=>{const done=()=>{if(img.naturalWidth)img.previousElementSibling.hidden=true;else img.remove()};img.onload=img.onerror=done;if(img.complete)done()})
 }
 function draw(){if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(render);else render()}
 onhashchange=()=>{edit=0;scrollTo(0,0);draw()}
-main.onchange=e=>{if(e.target.name==='team'&&e.target.form?.id==='search'){e.target.form.requestSubmit();return}if(e.target.name==='year'){year=+e.target.value;edit=0;team='';draw()}}
+main.onkeydown=e=>{if(e.target.matches('.racecar')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}}
+main.onchange=e=>{if(e.target.id==='rival'){document.querySelector('#versus').innerHTML=duel(find(data.career_entries,location.hash.split('/')[1]),find(data.career_entries,e.target.value));return}if(e.target.name==='team'&&e.target.form?.id==='search'){e.target.form.requestSubmit();return}if(e.target.name==='year'){year=+e.target.value;edit=0;team='';draw()}}
 async function commit(copy,r){
  if(!admin)throw Error('ต้องเข้าสู่ระบบ')
  const res=await fetch('/admin/save',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:state.version,data:copy})})
