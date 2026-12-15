@@ -222,5 +222,22 @@ select,input{max-width:100%}.editor{flex-wrap:wrap}.driver .pad h2{overflow-wrap
 .timing tbody tr:nth-child(3) td:first-child,.board-rank[data-place="3"] b{color:#efab7e}
 .timing td.quick{color:#dea8ff;font-weight:bold}
 .quick small{font-size:11px;background:#57277b;padding:2px 5px;border-radius:6px;color:white}
-.versusRow{display:flex;gap:12px;align-items:center;margin:14px 0}.versusRow>div{flex:1}.details,#rival{min-width:0;max-width:100%}.racecar{cursor:zoom-in}dialog{color:white;background:#10141e;border:1px solid #ffffff35;border-radius:24px;width:min(90vw,960px)}dialog::backdrop{background:#03060cce}dialog img,#replay input{width:100%}#replay{margin-bottom:20px}#replay input{accent-color:#c0fa49;margin:18px 0}.pod{display:flex;align-items:flex-end;text-align:center;gap:6px}.pod>div{flex:1;background:linear-gradient(transparent,color-mix(in srgb,var(--team) 26%,transparent));border-bottom:3px solid var(--team);padding:10px 2px calc(42px - var(--rank)*16px);font-weight:650}button[aria-pressed=true]{color:#c0fa49}
+.versusRow{display:flex;gap:12px;align-items:center;margin:14px 0}.versusRow>div{flex:1}.details,#rival{min-width:0;max-width:100%}.racecar{cursor:zoom-in}dialog{color:white;background:#10141e;border:1px solid #ffffff35;border-radius:24px;width:min(90vw,960px)}dialog::backdrop{background:#03060cce}dialog img{width:100%}#replay{margin-bottom:20px}.pod{display:flex;align-items:flex-end;text-align:center;gap:6px}.pod>div{flex:1;background:linear-gradient(transparent,color-mix(in srgb,var(--team) 26%,transparent));border-bottom:3px solid var(--team);padding:10px 2px calc(42px - var(--rank)*16px);font-weight:650}
 @media(prefers-reduced-motion:no-preference){.pod>div{animation:rise .5s ease-out both}.round:hover path,.round:focus-visible path{stroke-dasharray:5000;animation:trace 2.8s ease-out}@keyframes trace{from{stroke-dashoffset:5000}to{stroke-dashoffset:0}}@keyframes rise{from{opacity:0;transform:translateY(12px)}}}
+.circuitHead{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.seasonSwitch,.transport{display:grid;gap:6px;grid-template-columns:1fr 1fr}
+.seasonSwitch{padding:5px;border-radius:18px;background:#11151ce6;border:1px solid #ffffff24}
+.seasonSwitch a,.transport button,.raceLink{min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:700;border-radius:13px;padding:0 18px;font-size:16px;color:#eef3fa}
+.seasonSwitch a[aria-current=true],.transport #play{background:var(--lime);color:#121808}
+.racePicker{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.racePicker small,.racePicker strong{display:block}
+.racePicker small{letter-spacing:1.6px;color:var(--lime)}
+.roundMenu{display:block;min-width:0;width:100%;max-width:410px;min-height:50px;border:1px solid #ffffff45;background:#212831;color:white;border-radius:14px;padding:8px 12px;font-size:16px;font-weight:600;cursor:pointer}
+#rounds,#jumpRace{margin:16px 0}
+#replay .pod{margin:18px auto;overflow-wrap:anywhere}
+.transport{grid-template-columns:1fr 1.16fr 1fr;max-width:520px;margin:auto}
+.transport button{background:#ffffff0e;border:1px solid #ffffff20;padding:0 3px;font-size:15px;white-space:nowrap}
+.transport button:disabled{opacity:.4;cursor:default}
+.transport #play[data-playing=true]{color:white;background:#36414e;border-color:#ffffff55}
+.raceLink{margin-top:6px;color:var(--lime);font-size:15px}
+@media(max-width:720px){.seasonSwitch,.roundMenu{width:100%;max-width:none}.racePicker{display:grid;grid-template-columns:minmax(0,1fr)}.racePicker>div{display:flex;align-items:center;justify-content:space-between;gap:4px}.seasonSwitch a{padding:0 4px;font-size:15px}.transport button{font-size:14px}#replay{padding:14px}.racePicker strong{font-size:14px}.racePicker small{font-size:11px}}

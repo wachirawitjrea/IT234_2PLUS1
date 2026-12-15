@@ -22,6 +22,6 @@ Track layouts © 2026 [julesr0y/f1-circuits-svg](https://github.com/julesr0y/f1-
 
 ## Seasons and photos
 
-The 2025 archive includes 24 rounds with results, qualifying and fastest laps from https://www.formula1.com/en/results/2025/races . Track paths adapted from https://github.com/julesr0y/f1-circuits-svg (CC BY 4.0, rounded coordinates). Season Replay displays the top three per race. Driver profiles support local favorites and comparisons within a series and year. Select a car to enlarge it. The 2025 F2 and F3 cards identify 2026 reference cars.
+The 2025 archive includes 24 rounds with results, qualifying and fastest laps from https://www.formula1.com/en/results/2025/races . Track paths adapted from https://github.com/julesr0y/f1-circuits-svg (CC BY 4.0, rounded coordinates). Season Replay displays the top three per race. Driver profiles support comparisons within a series and year. Select a car to enlarge it. The 2025 F2 and F3 cards identify 2026 reference cars.
 
 The production build supplements seed.json with missing fields from recovery.json. Existing seed values take priority. Include ryo.webp for the composite photo when the production seed references it. Keep the production seed and licensed photos out of Git.
