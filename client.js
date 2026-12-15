@@ -393,7 +393,7 @@ function render(){
  const options=alternatives(entry).filter(u=>u!==img.getAttribute('src'))
  const done=()=>{
  if(!img.isConnected||!img.complete)return
- if(img.naturalWidth){img.previousElementSibling.hidden=true;img.onload=img.onerror=null;return}
+ if(img.naturalWidth){if(img.previousElementSibling)img.previousElementSibling.hidden=true;img.onload=img.onerror=null;return}
  if(options.length){if(options[0].startsWith(cdn))img.className='face suit';img.src=options.shift();return}
  img.hidden=true
  }
