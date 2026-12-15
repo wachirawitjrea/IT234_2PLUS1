@@ -241,3 +241,22 @@ select,input{max-width:100%}.editor{flex-wrap:wrap}.driver .pad h2{overflow-wrap
 .transport #play[data-playing=true]{color:white;background:#36414e;border-color:#ffffff55}
 .raceLink{margin-top:6px;color:var(--lime);font-size:15px}
 @media(max-width:720px){.seasonSwitch,.roundMenu{width:100%;max-width:none}.racePicker{display:grid;grid-template-columns:minmax(0,1fr)}.racePicker>div{display:flex;align-items:center;justify-content:space-between;gap:4px}.seasonSwitch a{padding:0 4px;font-size:15px}.transport button{font-size:14px}#replay{padding:14px}.racePicker strong{font-size:14px}.racePicker small{font-size:11px}}
+.finishGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;margin:12px 0}
+.finishCard{display:block;position:relative;isolation:isolate;overflow:hidden;text-align:center;border-radius:16px;border-bottom:4px solid var(--team);background:radial-gradient(ellipse at top,color-mix(in srgb,var(--team) 85%,white),color-mix(in srgb,var(--team) 50%,#121824) 64%,#0c1118);height:224px;min-width:0;color:white}
+.finishCard .face{position:absolute;z-index:0;top:1%;height:auto;width:100%;max-width:225px;left:50%;transform:translateX(-50%);filter:drop-shadow(0 3px 8px #0004)}
+.finishCard .face.composite{width:100%;height:auto}
+.finishCard:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 31%,#070910dc 68%,#090c11 100%);z-index:1}
+.finishLabel{position:absolute;bottom:7px;left:2px;right:2px;z-index:2;display:grid;justify-items:center;font-weight:750;line-height:1.18;font-size:clamp(12px,2.7vw,17px);text-shadow:0 1px 4px black}
+.finishLabel b{font-size:clamp(18px,3vw,24px);color:color-mix(in srgb,var(--team) 50%,white);margin-top:4px}
+.finishLabel small{color:white;font-size:12px}
+#replay .pod{max-width:680px;gap:10px}
+.pod .finishCard{flex:1;height:clamp(145px,32vw,246px)}
+.pod .finishCard:nth-child(2){height:clamp(164px,35vw,268px)}
+.raceSteps{display:flex;gap:8px;margin:10px 0 20px;max-width:410px}
+.raceSteps button{flex:1;min-height:46px;border-radius:14px;font-size:14px;padding:4px;background:#ffffff0d;border:1px solid #ffffff30}
+.raceSteps button:disabled{opacity:.45}
+.moreResults summary{text-align:center;padding:12px;cursor:pointer}
+.timingDriver{display:flex;gap:10px;align-items:center}
+.timingDriver .headshot{width:44px;flex:none}
+@media(max-width:600px){.finishGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.finishGrid .finishCard{height:190px}#replay .pod{gap:5px}.finishCard{border-radius:12px}.finishLabel span{max-width:100%;text-wrap:balance;overflow-wrap:anywhere}.pod .finishCard .face{width:117%}}
+@media(prefers-reduced-motion:no-preference){.pod .finishCard{animation:rise .35s ease-out both}.finishCard:hover .face{transform:translateX(-50%) scale(1.04);transform-origin:top}}

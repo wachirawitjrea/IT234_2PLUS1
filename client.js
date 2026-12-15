@@ -77,6 +77,29 @@ function duel(a,b){
  const max=Math.max(1,...[a,b].map(x=>result(x)?.points||0))
  return '<p>'+(a.team_id===b.team_id?'Teammate Battle':'Driver Comparison')+'</p>'+[a,b].map(x=>'<div class="versusRow" style="--team:'+color(x)+'">'+thumb(x)+'<div>'+esc(driver(x.driver_id).name)+' · P'+(result(x)?.position??'—')+' · '+(result(x)?.points??'—')+' คะแนน<div style="height:4px;background:var(--team);width:'+Math.max(0,(result(x)?.points||0)*100/max)+'%"></div></div></div>').join('')
 }
+function entrant(name,team){
+ const matches=data.career_entries.filter(r=>r.series==='F1'&&r.season===year&&driverKey(driver(r.driver_id).name)===driverKey(name))
+ return matches.find(r=>club(r.team_id).name===team)||matches[0]
+}
+function resultCard(name,team,rank,info=''){
+ const r=entrant(name,team)
+ const hue=team?teamColor(team):r?color(r):'#bcc4cd'
+ const url=r&&photo(r)
+ return '<a class="finishCard" '+(r?'href="#driver/'+r.id+'"':'')+' style="--team:'+hue+'">'+(url?face(r,url):'')+'<span class="finishLabel"><span>'+esc(name)+'</span><b>'+(Number(rank)?'P':'')+esc(rank)+'</b>'+(info?'<small>'+esc(info)+'</small>':'')+'</span></a>'
+}
+function finishers(rows){
+ return rows.map(r=>resultCard(r[2],r[3],r[0])).join('')
+}
+function raceSteps(id){
+ return '<div class="raceSteps"><button id="'+id+'Prev">‹ สนามก่อนหน้า</button><button id="'+id+'Next">สนามถัดไป ›</button></div>'
+}
+function connectSteps(menu,change){
+ for(const [suffix,delta] of [['Prev',-1],['Next',1]]){
+  const btn=document.getElementById(menu.id+suffix)
+  btn.disabled=menu.selectedIndex+delta<0||menu.selectedIndex+delta>=menu.options.length
+  btn.onclick=()=>{menu.selectedIndex+=delta;change()}
+ }
+}
 function roundMenu(events,index,id){
  return '<select class="roundMenu" aria-label="เลือกสนาม" id="'+id+'">'+events.map((e,i)=>option(i+1,'R'+String(i+1).padStart(2,'0')+' · '+e.name,index+1)).join('')+'</select>'
 }
@@ -85,7 +108,7 @@ let pauseReplay=()=>{}
 function replay(events,route){
  const box=main.querySelector('#replay')
  let i=lastRound.get(route)??0,timer=null,started=false
- box.innerHTML='<div class="racePicker"><div><small>SEASON REPLAY</small><strong id="sequence"></strong></div>'+roundMenu(events,i,'pickRace')+'</div><div class="pod"></div><div class="transport"><button id="prevRace">‹ ก่อนหน้า</button><button id="play"></button><button id="nextRace">ถัดไป ›</button></div><a class="raceLink"></a>'
+ box.innerHTML='<div class="racePicker"><div><small>SEASON REPLAY</small><strong id="sequence"></strong></div>'+roundMenu(events,i,'pickRace')+'</div><div class="pod"></div><div class="transport"><button id="prevRace">‹ ก่อนหน้า</button><button id="play"></button><button id="nextRace">ถัดไป ›</button></div><a class="raceLink"></a><details class="moreResults"><summary>ดูอันดับที่เหลือ</summary><div class="finishGrid"></div></details>'
  const getEl=s=>box.querySelector(s)
  const play=getEl('#play'),menu=getEl('select'),prev=getEl('#prevRace'),next=getEl('#nextRace')
  const label=()=>{
@@ -102,7 +125,8 @@ function replay(events,route){
   prev.disabled=i===0;next.disabled=i===events.length-1
   getEl('.raceLink').href=route+(i+1)
   getEl('.raceLink').textContent='ดูผล '+e.name+' ↗'
-  getEl('.pod').innerHTML=[1,0,2].map(p=>'<div style="--rank:'+p+';--team:'+teamColor(e.race[p][3])+'">P'+(p+1)+'<br>'+esc(e.race[p][2])+'</div>').join('')
+  getEl('.pod').innerHTML=finishers([e.race[1],e.race[0],e.race[2]])
+  getEl('.finishGrid').innerHTML=finishers(e.race.slice(3))
   if(next.disabled)stop()
   label()
  }
@@ -168,16 +192,18 @@ function scores(events){
 function standingsReplay(){
  const events=seasonList()
  if(!events.length)return ''
- return '<details class="panel pad" style="margin-bottom:16px"><summary style="cursor:pointer">F1 · ย้อนดูอันดับหลังจบแต่ละสนาม</summary>'+roundMenu(events,events.length-1,'rounds')+'<div id="history"></div></details>'
+ return '<details class="panel pad" style="margin-bottom:16px"><summary style="cursor:pointer">F1 · ย้อนดูอันดับหลังจบแต่ละสนาม</summary>'+roundMenu(events,events.length-1,'rounds')+raceSteps('rounds')+'<div id="history"></div></details>'
 }
 function historyRows(){
  const slider=document.getElementById('rounds')
  if(!slider)return
+ connectSteps(slider,historyRows)
  const list=seasonList().slice(0,+slider.value),before=scores(list.slice(0,-1))
- document.getElementById('history').innerHTML='<h3>R'+list.length+' · '+esc(list.at(-1).name)+'</h3>'+scores(list).map((s,i)=>{
+ document.getElementById('history').innerHTML='<h3>R'+list.length+' · '+esc(list.at(-1).name)+'</h3><div class="finishGrid">'+scores(list).map((s,i)=>{
  const prev=before.findIndex(p=>p.name===s.name),delta=prev-i
- return '<div class="spread" style="padding:7px;border-bottom:1px solid #ffffff17"><span>'+(i+1)+' · '+esc(s.name)+'</span><b>'+(prev<0||!delta?'':(delta>0?'↑':'↓')+Math.abs(delta)+'　')+s.pts+' pts</b></div>'
- }).join('')
+ const row=list.slice().reverse().flatMap(e=>e.race).find(x=>driverKey(x[2])===driverKey(s.name))
+ return resultCard(s.name,row?.[3],i+1,(prev<0||!delta?'':(delta>0?'↑':'↓')+Math.abs(delta)+' · ')+s.pts+' pts')
+ }).join('')+'</div>'
 }
 main.addEventListener('input',e=>{if(e.target.id==='rounds')historyRows()})
 async function teamBattle(button){
@@ -234,12 +260,18 @@ async function circuits(id){
  const rows=q?event.q:event.race
  const best=[4,5,6,7].map(j=>rows.map(row=>row[j]).filter(v=>/^\d+:\d{2}\.\d+$/.test(v)).sort()[0])
  const url=route+Number(id)
- main.innerHTML='<a href="'+route.slice(0,-1)+'" class="back">← Circuits</a>'+roundMenu(events,Number(id)-1,'jumpRace')+'<div class="heading"><div><h1>'+flag(event.flag)+' '+esc(event.name)+'</h1><p class="sub">'+esc(event.track)+' · '+esc(event.date)+'</p></div><div class="segments sessions"><a aria-current="'+!q+'" href="'+url+'">Race Result</a><a aria-current="'+q+'" href="'+url+'/qualifying">Qualifying</a></div></div><div class="panel timing" tabindex="0"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+
+ main.innerHTML='<a href="'+route.slice(0,-1)+'" class="back">← Circuits</a>'+roundMenu(events,Number(id)-1,'jumpRace')+raceSteps('jumpRace')+'<div class="heading"><div><h1>'+flag(event.flag)+' '+esc(event.name)+'</h1><p class="sub">'+esc(event.track)+' · '+esc(event.date)+'</p></div><div class="segments sessions"><a aria-current="'+!q+'" href="'+url+'">Race Result</a><a aria-current="'+q+'" href="'+url+'/qualifying">Qualifying</a></div></div><div class="panel timing" tabindex="0"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+
  rows.map(row=>'<tr style="--team:'+teamColor(row[3])+'">'+row.map((v,j)=>{
+  if(j===2){
+   const r=entrant(v,row[3])
+   if(r)return '<td><a class="timingDriver" href="#driver/'+r.id+'">'+thumb(r)+esc(v)+'</a></td>'
+  }
   const fast=v&&(q?j>=4&&j<=6:j===7)&&v===best[j-4]
   return '<td'+(fast?' class="quick"':'')+'>'+esc(v||'—')+(fast?' <small>เร็วสุด</small>':'')+'</td>'
  }).join('')+'</tr>').join('')+'</tbody></table></div>'
  main.querySelector('#jumpRace').onchange=e=>{location.hash=route+e.target.value+(q?'/qualifying':'')}
+ const jump=main.querySelector('#jumpRace')
+ connectSteps(jump,()=>jump.onchange({target:jump}))
  lastRound.set(route,Number(id)-1)
  playLap(event)
 }
